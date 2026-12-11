@@ -84,6 +84,18 @@ server on `127.0.0.1:3000`. Open your `BASE_URL` and click **Sign in with GitHub
 
 The database is created at `./data/githubstats.db` on the first start.
 
+### If signing in does not work
+
+The start page then says *Signing in with GitHub did not work*, and the server's output has a
+line starting with `Sign-in failed:` that says why. The most common causes:
+
+| Log says | Fix |
+| --- | --- |
+| `the browser sent no sign-in cookie` | Open the site at exactly the `BASE_URL` address. `http://127.0.0.1:3000` and `http://localhost:3000` count as different sites. |
+| `GitHub answered "redirect_uri_mismatch"` | Set the OAuth App's **Authorization callback URL** to `BASE_URL` followed by `/auth/callback`. |
+| `GitHub answered "access_denied"` | Sign-in was cancelled on GitHub. Try again and click **Authorize**. |
+| `The client_id and/or client_secret passed are incorrect`, or `Not Found` | `GITHUB_CLIENT_SECRET` (first message) or `GITHUB_CLIENT_ID` (second) in `.env` is wrong. Generate a new client secret if needed. |
+
 ## Run it behind a reverse proxy
 
 The server listens on `127.0.0.1` by default, so it is only reachable from the same machine.

@@ -86,9 +86,23 @@ describe('sign-in', () => {
     assert.ok(!row.token.includes('gho_token'));
   });
 
-  it('refuses a callback with the wrong state', async () => {
+  it('refuses a callback with the wrong state', async (t) => {
+    const log = t.mock.method(console, 'error', () => {});
     const res = await request('/auth/callback?code=good-code&state=forged', { cookie: 'gs_oauth_state=real' });
     assert.equal(res.headers.get('location'), '/?error=signin');
+    assert.match(String(log.mock.calls[0]?.arguments[0]), /state did not match/);
+    assert.doesNotMatch(String(log.mock.calls[0]?.arguments[0]), /forged|real/);
+  });
+
+  it('logs why a callback without its cookie or code is refused', async (t) => {
+    const log = t.mock.method(console, 'error', () => {});
+    const noCookie = await request('/auth/callback?code=good-code&state=abc');
+    assert.equal(noCookie.headers.get('location'), '/?error=signin');
+    const denied = await request('/auth/callback?error=redirect_uri_mismatch&error_description=The+redirect_uri+MUST+match&state=abc', { cookie: 'gs_oauth_state=abc' });
+    assert.equal(denied.headers.get('location'), '/?error=signin');
+    const messages = log.mock.calls.map((call) => String(call.arguments[0]));
+    assert.match(messages[0]!, /no sign-in cookie\. Open the site at http:\/\/stats\.test/);
+    assert.match(messages[1]!, /GitHub answered "redirect_uri_mismatch": The redirect_uri MUST match/);
   });
 
   it('refuses a callback whose code GitHub rejects', async () => {
