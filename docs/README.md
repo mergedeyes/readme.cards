@@ -19,6 +19,7 @@ Each guide walks through one task.
 - [Put a card in a README](guides/embedding.md)
 - [Set up a repository](guides/repo-settings.md)
 - [Develop locally](guides/local-development.md)
+- [Deploy to bunny.net](guides/deploy-bunny.md)
 
 ## Reference
 

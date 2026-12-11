@@ -129,8 +129,9 @@ user, with the database in the `/data` volume.
    docker run -d --name githubstats --env-file .env -p 127.0.0.1:3000:3000 -v githubstats-data:/data githubstats
    ```
 
-Inside the container the server listens on all interfaces (`HOST=0.0.0.0`), and
-`DATABASE_PATH` is `/data/githubstats.db`. The `-p 127.0.0.1:3000:3000` part keeps the port
+The image declares every setting from [Configuration](reference/configuration.md) as an
+environment variable; the required ones are empty and must be set. Inside the container the
+server listens on all interfaces (`HOST=0.0.0.0`), and `DATABASE_PATH` is `/data/githubstats.db`. The `-p 127.0.0.1:3000:3000` part keeps the port
 private to the machine, for a reverse proxy in front.
 
 ## Updates and backups
@@ -145,3 +146,4 @@ private to the machine, for a reverse proxy in front.
 
 - [Make your first cards](guides/first-cards.md).
 - [Develop locally](guides/local-development.md) without an OAuth App.
+- [Deploy to bunny.net](guides/deploy-bunny.md) with a release workflow.
