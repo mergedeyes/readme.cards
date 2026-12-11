@@ -182,7 +182,23 @@ export function createApp(deps: AppDeps) {
     const expected = getCookie(c, STATE_COOKIE) ?? '';
     deleteCookie(c, STATE_COOKIE, { path: '/auth' });
     const code = c.req.query('code');
-    if (!code || !expected || !safeEqual(state, expected)) return c.redirect('/?error=signin');
+    // The log says why, so whoever runs the server can tell a cancelled sign-in
+    // from a misconfigured OAuth App or a wrong address. Codes and states are
+    // secrets and never logged; GitHub's error text is cut down to plain text.
+    const fromGitHub = (key: string) => (c.req.query(key) ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 200);
+    const problem = c.req.query('error')
+      ? `GitHub answered "${fromGitHub('error')}": ${fromGitHub('error_description') || 'no description'}`
+      : !code
+        ? 'GitHub sent no code.'
+        : !expected
+          ? `the browser sent no sign-in cookie. Open the site at ${config.baseUrl} (BASE_URL), not under another address, and try again.`
+          : !safeEqual(state, expected)
+            ? 'the sign-in state did not match. Sign-in may have been started twice, for example in two tabs.'
+            : null;
+    if (problem || !code) {
+      console.error(`Sign-in failed: ${problem}`);
+      return c.redirect('/?error=signin');
+    }
     try {
       const token = await oauth.exchange(code);
       const viewer = await deps.apiFor(token).viewer();
