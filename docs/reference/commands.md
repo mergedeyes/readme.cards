@@ -8,7 +8,7 @@ Run these from the project folder.
 | --- | --- |
 | `npm start` | Starts the server. Reads `.env` if there is one. Needs `npm run build` first, or the pages answer *503* with a hint. |
 | `npm run build` | Builds the editor into `dist/client`. |
-| `npm run dev` | Starts the server (restarting it when a server file changes) and the editor's development server on port 5173, which reloads the page on changes. Open <http://localhost:5173>. |
+| `npm run dev` | Starts the server (restarting it when a server file changes) and the editor's development server on port 5173, which reloads the page on changes. Open <http://localhost:5173>. Both read `.env`. |
 | `npm test` | Runs all tests in `test/` with Node's built-in test runner. The tests use a fake GitHub and need no network. |
 | `npm run typecheck` | Checks all TypeScript files with the type checker, without writing any files. |
 | `npm run check` | Runs `typecheck`, `test` and `build` one after another, and stops at the first failure. Run it before you commit. |
