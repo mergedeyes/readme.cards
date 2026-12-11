@@ -118,6 +118,18 @@ describe('renderCard', () => {
     assert.match(svg, /Still loading/);
   });
 
+  it('adds the credit line unless the card turns it off', () => {
+    const data = new Map([['w', { ok: true as const, data: {} }]]);
+    const card = newCard([newWidget('text', undefined, 'w')]);
+    const withCredit = renderCard(card, data, { names, credit: 'readme.cards' });
+    assertWellFormedSvg(withCredit);
+    assert.match(withCredit, />Made with readme\.cards</);
+    const without = renderCard({ ...card, credit: false }, data, { names, credit: 'readme.cards' });
+    assert.doesNotMatch(without, /Made with/);
+    const height = (svg: string) => Number(/height="(\d+)"/.exec(svg)![1]);
+    assert.ok(height(withCredit) > height(without), 'the credit line adds height');
+  });
+
   it('lets a theme from the URL replace the card colours', () => {
     const card = newCard([newWidget('text', undefined, 'w')], { theme: 'dracula', colors: { bg: '#123456' } });
     const data = new Map([['w', { ok: true as const, data: {} }]]);

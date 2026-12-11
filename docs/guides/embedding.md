@@ -17,12 +17,17 @@ current data. You paste that link into a README once, and the card stays up to d
 
    | Tab | What you get | Use it for |
    | --- | --- | --- |
-   | Markdown | `![name](https://…/c/<id>.svg)` | READMEs on GitHub, GitLab and most other sites. |
-   | HTML | `<img src="https://…/c/<id>.svg" alt="name" />` | Web pages, or a README where you need HTML. |
+   | Markdown | `[![name](https://…/c/<id>.svg)](https://…)` | READMEs on GitHub, GitLab and most other sites. |
+   | HTML | `<a href="https://…"><img src="https://…/c/<id>.svg" alt="name" /></a>` | Web pages, or a README where you need HTML. |
    | Link | The plain image address. | Anywhere else. |
    | Light + dark | A `<picture>` element with one link per colour mode. | READMEs on GitHub, so the card follows the reader's light or dark mode. |
 
 3. Click **Copy** and paste the code into your README.
+
+By default the card ends with a small "Made with …" line, and the code links the card to the
+site, so a reader who clicks it can make their own. To leave both out, turn off **Show where the
+card comes from** in the editor's **Card** section and copy the code again. The code is then
+just the image, for example `![name](https://…/c/<id>.svg)`.
 
 On **Your cards**, **Copy** on a card copies its Markdown, and **Copy all as Markdown** copies
 the Markdown for all your cards at once.
@@ -36,10 +41,12 @@ looks heavy on a light page, and the other way round.
 2. Copy the code. It looks like this, with your own address and card id:
 
    ```html
+   <a href="https://stats.example.com">
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="https://stats.example.com/c/<id>.svg?theme=github-dark" />
      <img src="https://stats.example.com/c/<id>.svg?theme=github-light" alt="My GitHub card" />
    </picture>
+   </a>
    ```
 
 The `?theme=` part replaces the card's own theme and custom colours. Everything else about the

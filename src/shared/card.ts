@@ -43,6 +43,7 @@ export const CARD_FIELDS: Field[] = [
   { key: 'gradient', label: 'Background gradient', kind: 'toggle', default: false },
   { key: 'panels', label: 'Panel behind each widget', kind: 'toggle', default: true, help: 'Only on cards with more than one widget.' },
   { key: 'compactNumbers', label: 'Short numbers (1.2k)', kind: 'toggle', default: true },
+  { key: 'credit', label: 'Show where the card comes from', kind: 'toggle', default: true, help: 'A small line at the bottom, so others can make their own.' },
 ];
 
 export const COLOR_FIELDS: Field[] = COLOR_KEYS.map((key) => ({ key, label: COLOR_LABELS[key], kind: 'color' as const, default: '' }));
@@ -76,6 +77,7 @@ export interface CardConfig {
   gradient: boolean;
   panels: boolean;
   compactNumbers: boolean;
+  credit: boolean;
   colors: Partial<ThemeColors>;
   widgets: WidgetConfig[];
 }
