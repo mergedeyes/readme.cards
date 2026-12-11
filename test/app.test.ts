@@ -1,0 +1,248 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import { newCard, newWidget } from '../src/shared/card.ts';
+import { createApp } from '../src/server/app.ts';
+import { createCache } from '../src/server/cache.ts';
+import type { Config } from '../src/server/config.ts';
+import { createTokenCipher, sha256 } from '../src/server/crypto.ts';
+import { createDataLoader } from '../src/server/data.ts';
+import { openDb, type Db } from '../src/server/db.ts';
+import { createSampleApi } from '../src/server/github/sample.ts';
+import { assertWellFormedSvg } from './helpers.ts';
+
+const BASE = 'http://stats.test';
+const config: Config = {
+  baseUrl: BASE,
+  githubClientId: 'client',
+  githubClientSecret: 'secret',
+  secretKey: 's'.repeat(32),
+  port: 0,
+  host: '127.0.0.1',
+  databasePath: ':memory:',
+  clientDir: '/nonexistent',
+  cardCacheSeconds: 1800,
+  dataTtlMinutes: 60,
+  locMaxRepoMb: 300,
+  secureCookies: false,
+};
+
+let db: Db;
+let app: ReturnType<typeof createApp>;
+let revoked: string[];
+
+beforeEach(() => {
+  db = openDb(':memory:');
+  revoked = [];
+  const loader = createDataLoader(createCache(db), { dataTtlMinutes: 60, locMaxRepoMb: 300 });
+  app = createApp({
+    config,
+    db,
+    cipher: createTokenCipher(config.secretKey),
+    oauth: {
+      authorizeUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
+      exchange: async (code) => {
+        if (code !== 'good-code') throw new Error('bad code');
+        return 'gho_token';
+      },
+      revoke: async (token) => void revoked.push(token),
+    },
+    apiFor: () => createSampleApi(),
+    loader,
+    sampleLoader: loader,
+    sampleApi: createSampleApi(),
+  });
+});
+
+function request(path: string, init: RequestInit & { cookie?: string } = {}) {
+  const headers = new Headers(init.headers);
+  if (init.cookie) headers.set('cookie', init.cookie);
+  if (init.method && init.method !== 'GET' && !headers.has('origin')) headers.set('origin', BASE);
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  return app.request(BASE + path, { ...init, headers });
+}
+
+async function signIn(): Promise<string> {
+  const login = await request('/auth/login');
+  assert.equal(login.status, 302);
+  const state = new URL(login.headers.get('location')!).searchParams.get('state')!;
+  const stateCookie = login.headers.get('set-cookie')!.split(';')[0]!;
+  const callback = await request(`/auth/callback?code=good-code&state=${state}`, { cookie: stateCookie });
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get('location'), '/cards');
+  const session = callback.headers.getSetCookie().find((c) => c.startsWith('gs_session='))!;
+  assert.match(session, /HttpOnly/);
+  assert.match(session, /SameSite=Lax/);
+  return session.split(';')[0]!;
+}
+
+describe('sign-in', () => {
+  it('signs in through GitHub and stores the token encrypted', async () => {
+    const cookie = await signIn();
+    const me = await (await request('/api/me', { cookie })).json();
+    assert.equal(me.login, 'sample-dev');
+    assert.equal(me.baseUrl, BASE);
+    const row = db.getUser(1)!;
+    assert.ok(row.token.startsWith('v1:'));
+    assert.ok(!row.token.includes('gho_token'));
+  });
+
+  it('refuses a callback with the wrong state', async () => {
+    const res = await request('/auth/callback?code=good-code&state=forged', { cookie: 'gs_oauth_state=real' });
+    assert.equal(res.headers.get('location'), '/?error=signin');
+  });
+
+  it('refuses a callback whose code GitHub rejects', async () => {
+    const login = await request('/auth/login');
+    const state = new URL(login.headers.get('location')!).searchParams.get('state')!;
+    const res = await request(`/auth/callback?code=bad&state=${state}`, { cookie: login.headers.get('set-cookie')!.split(';')[0]! });
+    assert.equal(res.headers.get('location'), '/?error=signin');
+  });
+
+  it('requires a session for the API', async () => {
+    assert.equal(await (await request('/api/me')).json(), null, 'signed out is not an error');
+    assert.equal((await request('/api/cards')).status, 401);
+    assert.equal((await request('/api/cards', { cookie: 'gs_session=nope' })).status, 401);
+  });
+
+  it('signs out', async () => {
+    const cookie = await signIn();
+    assert.equal((await request('/auth/logout', { method: 'POST', cookie })).status, 204);
+    assert.equal(await (await request('/api/me', { cookie })).json(), null);
+  });
+});
+
+describe('cards', () => {
+  const card = () => newCard([newWidget('profile-stats', undefined, 'a'), newWidget('repo-overview', 'sample-dev/aurora-cli', 'b')], { name: 'Mine' });
+
+  it('creates, lists, updates and deletes cards', async () => {
+    const cookie = await signIn();
+    const created = await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [card(), card()] }) });
+    assert.equal(created.status, 201);
+    const [first] = await created.json();
+    assert.equal((await (await request('/api/cards', { cookie })).json()).length, 2);
+
+    const updated = await request(`/api/cards/${first.id}`, { method: 'PUT', cookie, body: JSON.stringify({ ...card(), name: 'Renamed' }) });
+    assert.equal((await updated.json()).config.name, 'Renamed');
+
+    assert.equal((await request(`/api/cards/${first.id}`, { method: 'DELETE', cookie })).status, 204);
+    assert.equal((await request(`/api/cards/${first.id}`, { cookie })).status, 404);
+  });
+
+  it('rejects invalid cards with details', async () => {
+    const cookie = await signIn();
+    const res = await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [newCard([newWidget('repo-loc')])] }) });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).details.join(), /repo/);
+  });
+
+  it('keeps other people out of your cards', async () => {
+    const cookie = await signIn();
+    const [created] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [card()] }) })).json();
+    db.upsertUser({ id: 2, login: 'other', name: null, avatarUrl: '', token: createTokenCipher(config.secretKey).encrypt('t') });
+    // Sessions are stored by the SHA-256 of the cookie value.
+    db.createSession(sha256('other-session'), 2, 60_000);
+    const otherCookie = 'gs_session=other-session';
+    assert.equal((await request(`/api/cards/${created.id}`, { cookie: otherCookie })).status, 404);
+    assert.equal((await request(`/api/cards/${created.id}`, { method: 'PUT', cookie: otherCookie, body: JSON.stringify(card()) })).status, 404);
+    assert.equal((await request(`/api/cards/${created.id}`, { method: 'DELETE', cookie: otherCookie })).status, 404);
+  });
+
+  it('refuses changes from other sites', async () => {
+    const cookie = await signIn();
+    const res = await request('/api/cards', { method: 'POST', cookie, headers: { origin: 'https://evil.example' }, body: JSON.stringify({ configs: [card()] }) });
+    assert.equal(res.status, 403);
+  });
+
+  it('renders a preview of unsaved changes', async () => {
+    const cookie = await signIn();
+    const res = await request('/api/preview', { method: 'POST', cookie, body: JSON.stringify({ config: card() }) });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assertWellFormedSvg(await res.text());
+  });
+
+  it('serves the live card as a cacheable SVG with a strict CSP', async () => {
+    const cookie = await signIn();
+    const [created] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [card()] }) })).json();
+    const res = await request(`/c/${created.id}.svg`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
+    assert.match(res.headers.get('cache-control')!, /public, max-age=1800/);
+    assert.match(res.headers.get('content-security-policy')!, /default-src 'none'/);
+    const svg = await res.text();
+    assertWellFormedSvg(svg);
+    assert.match(svg, /Sample Developer/);
+
+    const again = await request(`/c/${created.id}.svg`, { headers: { 'if-none-match': res.headers.get('etag')! } });
+    assert.equal(again.status, 304);
+
+    const light = await (await request(`/c/${created.id}.svg?theme=github-light`)).text();
+    assert.match(light, /fill="#ffffff"/);
+  });
+
+  it('answers unknown cards with a 404 image', async () => {
+    const res = await request('/c/doesnotexist.svg');
+    assert.equal(res.status, 404);
+    assert.match(await res.text(), /does not exist/);
+  });
+});
+
+describe('repos and account', () => {
+  it('lists repos and saves per-repo settings', async () => {
+    const cookie = await signIn();
+    const repos = await (await request('/api/repos', { cookie })).json();
+    assert.ok(repos.some((r: { fullName: string }) => r.fullName === 'sample-dev/aurora-cli'));
+    const saved = await request('/api/repos/sample-dev/aurora-cli/settings', { method: 'PUT', cookie, body: JSON.stringify({ displayName: 'Aurora', hiddenLanguages: ['Shell'] }) });
+    assert.equal(saved.status, 200);
+    const again = await (await request('/api/repos', { cookie })).json();
+    assert.equal(again.find((r: { fullName: string }) => r.fullName === 'sample-dev/aurora-cli').settings.displayName, 'Aurora');
+    const bad = await request('/api/repos/sample-dev/aurora-cli/settings', { method: 'PUT', cookie, body: JSON.stringify({ displayName: 5 }) });
+    assert.equal(bad.status, 400);
+  });
+
+  it('deletes the account, its cards and revokes the GitHub grant', async () => {
+    const cookie = await signIn();
+    const [created] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [newCard([newWidget('text')])] }) })).json();
+    assert.equal((await request('/api/me', { method: 'DELETE', cookie })).status, 204);
+    assert.deepEqual(revoked, ['gho_token']);
+    assert.equal(db.getUser(1), undefined);
+    assert.equal((await request(`/c/${created.id}.svg`)).status, 404);
+  });
+
+  it('asks for a new sign-in when the stored token no longer decrypts', async () => {
+    const cookie = await signIn();
+    const [created] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [newCard([newWidget('profile-stats')])] }) })).json();
+    // What a changed SECRET_KEY looks like to the server.
+    db.upsertUser({ id: 1, login: 'sample-dev', name: null, avatarUrl: '', token: createTokenCipher('another key that is 32 chars long').encrypt('gho_token') });
+    const card = await request(`/c/${created.id}.svg`);
+    assert.equal(card.status, 200);
+    assertWellFormedSvg(await card.text());
+    assert.equal((await (await request('/api/me', { cookie })).json()).tokenValid, false);
+  });
+
+  it('forgets the GitHub data cached for a deleted account', async () => {
+    const cookie = await signIn();
+    const card = newCard([newWidget('profile-header'), newWidget('streak')]);
+    assert.equal((await request('/api/preview', { method: 'POST', cookie, body: JSON.stringify({ config: card }) })).status, 200);
+    assert.ok(db.getCache('profile:1') && db.getCache('history:1'));
+    assert.equal((await request('/api/me', { method: 'DELETE', cookie })).status, 204);
+    assert.equal(db.getCache('profile:1'), undefined);
+    assert.equal(db.getCache('history:1'), undefined);
+  });
+});
+
+describe('samples and pages', () => {
+  it('serves sample widgets without signing in', async () => {
+    const res = await request('/api/samples/repo-loc.svg?theme=nord');
+    assert.equal(res.status, 200);
+    assertWellFormedSvg(await res.text());
+    assert.equal((await request('/api/samples/showcase.svg')).status, 200);
+    assert.equal((await request('/api/samples/nope.svg')).status, 404);
+  });
+
+  it('explains when the editor has not been built', async () => {
+    const res = await request('/cards');
+    assert.equal(res.status, 503);
+    assert.equal((await request('/definitely-not-a-page')).status, 404);
+  });
+});

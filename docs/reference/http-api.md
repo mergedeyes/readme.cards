@@ -1,0 +1,187 @@
+# HTTP API
+
+The server answers the routes below. The editor uses the same API, so anything the editor can
+do, a script can do too.
+
+## Rules for all routes
+
+- **Signing in.** Routes marked *signed in* need the session cookie `gs_session`, which the
+  server sets after you sign in with GitHub. Without it, they answer `401`.
+- **Same site only.** `POST`, `PUT` and `DELETE` requests must send an `Origin` header that
+  matches `BASE_URL`. Browsers do this on their own; for scripts, add
+  `Origin: <BASE_URL>`. Other requests are refused with `403`.
+- **JSON.** Request bodies are JSON with `Content-Type: application/json`, at most 512 KB.
+- **Errors** come as JSON: `{ "error": "<message>" }`. When a card or settings are not valid,
+  `details` lists every problem, such as `"width: must be between 300 and 1400"`.
+- **Times** are milliseconds since 1 January 1970 (UTC).
+
+## Overview
+
+| Method and path | Signed in | What it does |
+| --- | --- | --- |
+| `GET /healthz` | no | Answers `ok`. |
+| `GET /c/<card id>.svg` | no | A card as an SVG image. See [Card links](cards.md#card-links). |
+| `GET /api/samples/<name>.svg` | no | A preview with made-up sample data. |
+| `GET /auth/login` | no | Starts the sign-in with GitHub. |
+| `GET /auth/callback` | no | Where GitHub sends you back after sign-in. |
+| `POST /auth/logout` | no | Signs out. |
+| `GET /api/me` | no | The signed-in account, or `null`. |
+| `DELETE /api/me` | yes | Deletes the account. |
+| `GET /api/repos` | yes | Your repositories with their settings. |
+| `PUT /api/repos/<owner>/<name>/settings` | yes | Saves the settings of one repository. |
+| `GET /api/cards` | yes | All your cards. |
+| `POST /api/cards` | yes | Creates one or more cards. |
+| `GET /api/cards/<card id>` | yes | One card. |
+| `PUT /api/cards/<card id>` | yes | Replaces a card. |
+| `DELETE /api/cards/<card id>` | yes | Deletes a card. |
+| `POST /api/preview` | yes | Draws a card that isn't saved, as SVG. |
+
+## Public routes
+
+### `GET /api/samples/<name>.svg`
+
+Draws a card from the built-in sample account, so the landing page and the widget picker can
+show previews without signing in.
+
+| Part | Values |
+| --- | --- |
+| `<name>` | `showcase` for the big sample card, or a widget type from [Widgets](widgets.md). |
+| `?theme=` | Optional. A theme name from [Cards](cards.md#themes). |
+
+Answers `404` for an unknown name.
+
+### `GET /auth/login` and `GET /auth/callback`
+
+`/auth/login` redirects to GitHub. After you allow the app, GitHub redirects to
+`/auth/callback`, which signs you in and redirects to `/cards`. If something goes wrong, it
+redirects to `/?error=signin`, and the start page says that signing in did not work.
+
+A session lasts 30 days.
+
+### `POST /auth/logout`
+
+Ends the session and deletes the cookie. Answers `204`. Your cards keep working.
+
+### `GET /api/me`
+
+Answers `null` when nobody is signed in, or:
+
+```json
+{
+  "id": 583231,
+  "login": "octocat",
+  "name": "The Octocat",
+  "avatarUrl": "https://avatars.githubusercontent.com/u/583231?v=4",
+  "tokenValid": true,
+  "baseUrl": "https://stats.example.com"
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `id`, `login`, `name`, `avatarUrl` | Your GitHub account. `name` is `null` if you have not set one. |
+| `tokenValid` | `false` once GitHub no longer accepts the stored token. Cards then show their last data until you sign in again. |
+| `baseUrl` | The site's `BASE_URL`, for building card links. |
+
+## Account
+
+### `DELETE /api/me`
+
+Deletes your cards, repository settings, sessions and stored token, and the profile data
+cached for your account. It also asks GitHub to revoke the app's access. Answers `204`. If GitHub
+can't be reached, the account is deleted anyway; you can then remove the app under **GitHub →
+Settings → Applications**.
+
+## Repositories
+
+### `GET /api/repos`
+
+Lists your public repositories: those you own, those of your organisations and those you
+collaborate on.
+
+```json
+[
+  {
+    "fullName": "octocat/hello-world",
+    "description": "My first repository on GitHub!",
+    "isFork": false,
+    "isArchived": false,
+    "stars": 2950,
+    "pushedAt": "2026-11-30T18:12:40Z",
+    "primaryLanguage": { "name": "Rust", "color": "#dea584" },
+    "languages": ["Rust", "Shell"],
+    "owned": true,
+    "settings": { "displayName": "", "hideFromProfile": false, "hiddenLanguages": [], "locIgnore": [], "locIncludeData": false }
+  }
+]
+```
+
+`owned` is `true` for repositories you own yourself, rather than through an organisation.
+`settings` is described in [Repository settings](repo-settings.md). Answers `502` when GitHub
+can't be reached.
+
+### `PUT /api/repos/<owner>/<name>/settings`
+
+Saves the settings of one repository. The body holds the
+[settings](repo-settings.md#settings); missing ones get their default. Answers with the saved
+settings, or `400` with `details`.
+
+```sh
+curl -X PUT "$BASE_URL/api/repos/octocat/hello-world/settings" \
+  -H "Origin: $BASE_URL" -H "Content-Type: application/json" \
+  -b "gs_session=$SESSION" \
+  -d '{"displayName": "Hello", "locIgnore": ["docs/**"]}'
+```
+
+## Cards
+
+A card is sent and returned as the JSON described in [Cards](cards.md#a-card-as-json).
+
+### `GET /api/cards`
+
+Lists your cards, the most recently changed first:
+
+```json
+[
+  { "id": "IC5z9A7N3AAx", "config": { "name": "Profile dashboard", "...": "..." }, "createdAt": 1765484400000, "updatedAt": 1765488000000 }
+]
+```
+
+### `POST /api/cards`
+
+Creates one or more cards at once. The body is `{ "configs": [<card>, …] }`. If any card is not
+valid, none is created, and the answer is `400` with the number of the card and `details`.
+
+Answers `201` with the new cards, in the same order:
+
+```json
+[{ "id": "IC5z9A7N3AAx", "config": { "...": "..." }, "createdAt": 1765484400000, "updatedAt": 1765484400000 }]
+```
+
+Refused with `400` when the account would have more than 200 cards.
+
+```sh
+curl -X POST "$BASE_URL/api/cards" \
+  -H "Origin: $BASE_URL" -H "Content-Type: application/json" \
+  -b "gs_session=$SESSION" \
+  -d '{"configs": [{"name": "Streak", "widgets": [{"type": "streak"}]}]}'
+```
+
+### `GET /api/cards/<card id>`
+
+Answers with one card, like an entry of `GET /api/cards`, or `404`.
+
+### `PUT /api/cards/<card id>`
+
+Replaces the card. The body is the whole card, not only the changed fields; missing fields get
+their default. Answers `{ "id", "config", "updatedAt" }`, `400` with `details`, or `404`.
+
+### `DELETE /api/cards/<card id>`
+
+Deletes the card. Answers `204`, or `404`. The card link answers `404` from then on.
+
+### `POST /api/preview`
+
+Draws a card without saving it, as the editor's preview does. The body is
+`{ "config": <card> }`. Answers with the SVG image, or `400` with `details`. It waits up to 25
+seconds for data from GitHub; widgets still loading after that show *Still loading*.

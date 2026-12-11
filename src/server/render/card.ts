@@ -1,0 +1,124 @@
+import { FONT_STACKS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
+import { widgetSpec } from '../../shared/widgets.ts';
+import type { WidgetData } from '../data.ts';
+import { text, type RenderCtx, type Rendered } from './charts.ts';
+import { icon } from './icons.ts';
+import { esc, round, setMeasureFont, truncate } from './svg.ts';
+import { resolveTheme } from './theme.ts';
+import { placeholder, RENDERERS } from './widgets.ts';
+
+export interface CardNames {
+  // The owner's display name, for {user} in headings.
+  user: string;
+  // A repo's display name (its own setting, else its name), for {repo}.
+  repo(fullName: string): string;
+}
+
+export interface RenderOptions {
+  themeOverride?: string;
+  names: CardNames;
+  now?: number;
+}
+
+const HEADING_SIZE = 15;
+const HEADING_HEIGHT = 30;
+const GAP = 14;
+
+export function widgetHeading(w: WidgetConfig, names: CardNames): string {
+  if (w.hideTitle) return '';
+  const template = w.title || widgetSpec(w.type)!.defaultTitle;
+  return template.replaceAll('{user}', names.user).replaceAll('{repo}', w.repo ? names.repo(w.repo) : '');
+}
+
+function renderWidget(w: WidgetConfig, data: WidgetData | undefined, ctx: RenderCtx): Rendered {
+  if (!data) return placeholder('pending', 'Still loading.', ctx);
+  if (!data.ok) return placeholder(data.state, data.message, ctx);
+  const render = RENDERERS[w.type] as (d: unknown, o: WidgetConfig['options'], c: RenderCtx) => Rendered;
+  return render(data.data, w.options, ctx);
+}
+
+/**
+ * Lays the widgets out on a grid of `columns` equal columns. A widget takes
+ * `span` columns and starts a new row when it does not fit next to the previous
+ * one; each row is as tall as its tallest widget.
+ */
+export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts: RenderOptions): string {
+  setMeasureFont(card.font);
+  const theme = resolveTheme(card, opts.themeOverride);
+  const now = opts.now ?? Date.now();
+  const width = card.width;
+  const columns = Math.max(1, Math.min(card.columns, card.widgets.length || 1));
+  const multi = card.widgets.length > 1;
+  const panels = card.panels && multi;
+  const pad = 22;
+  const inner = panels ? 16 : 0;
+  const colW = (width - pad * 2 - GAP * (columns - 1)) / columns;
+
+  const parts: string[] = [];
+  let y = pad;
+  if (card.title) {
+    parts.push(text(pad, y + 18, truncate(card.title, width - pad * 2, 20, true), { size: 20, color: theme.title, weight: 700 }));
+    y += 38;
+  }
+
+  if (!card.widgets.length) {
+    parts.push(text(pad, y + 16, 'Add a widget to show something here.', { color: theme.muted }));
+    y += 26;
+  }
+
+  type Placed = { x: number; w: number; height: number; svg: string };
+  let row: Placed[] = [];
+  let used = 0;
+  const flush = () => {
+    if (!row.length) return;
+    const rowH = Math.max(...row.map((p) => p.height));
+    for (const p of row) {
+      const panel = panels
+        ? `<rect x="0.5" y="0.5" width="${round(p.w - 1)}" height="${round(rowH - 1)}" rx="${Math.min(card.borderRadius, 12)}" fill="${esc(theme.panel)}" stroke="${esc(theme.border)}" stroke-opacity="0.7"/>`
+        : '';
+      parts.push(`<g transform="translate(${round(p.x)} ${round(y)})">${panel}<g transform="translate(${inner} ${inner})">${p.svg}</g></g>`);
+    }
+    y += rowH + GAP;
+    row = [];
+    used = 0;
+  };
+
+  card.widgets.forEach((w) => {
+    const span = Math.min(w.span, columns);
+    if (used + span > columns) flush();
+    const boxW = span * colW + (span - 1) * GAP;
+    const ctx: RenderCtx = { theme, width: boxW - inner * 2, compact: card.compactNumbers, uid: `gs-${w.id}`, now };
+    const heading = widgetHeading(w, opts.names);
+    const body = renderWidget(w, data.get(w.id), ctx);
+    let svg = '';
+    let top = 0;
+    if (heading) {
+      const withIcon = w.type === 'repo-overview';
+      const textX = withIcon ? 24 : 0;
+      svg += (withIcon ? icon('repo', 0, 2, theme.icon) : '') + text(textX, 15, truncate(heading, ctx.width - textX, HEADING_SIZE, true), { size: HEADING_SIZE, color: theme.title, weight: 700 });
+      top = HEADING_HEIGHT;
+    }
+    svg += `<g transform="translate(0 ${top})">${body.svg}</g>`;
+    row.push({ x: pad + used * (colW + GAP), w: boxW, height: top + body.height + inner * 2, svg });
+    used += span;
+  });
+  flush();
+  if (card.widgets.length) y -= GAP;
+  const height = Math.ceil(y + pad);
+
+  const radius = card.borderRadius;
+  const label = card.title || card.name;
+  const background = card.gradient
+    ? `<defs><linearGradient id="gs-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${esc(theme.bg)}"/><stop offset="1" stop-color="${esc(theme.bg2)}"/></linearGradient></defs><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="${radius}" fill="url(#gs-bg)"`
+    : `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="${radius}" fill="${esc(theme.bg)}"`;
+  const border = card.hideBorder ? ' stroke="none"/>' : ` stroke="${esc(theme.border)}"/>`;
+
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" role="img" aria-label="${esc(label)}">` +
+    `<title>${esc(label)}</title>` +
+    background +
+    border +
+    `<g font-family="${esc(FONT_STACKS[card.font])}">${parts.join('')}</g>` +
+    '</svg>'
+  );
+}
