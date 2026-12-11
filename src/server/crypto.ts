@@ -9,7 +9,9 @@ export interface TokenCipher {
 }
 
 export function createTokenCipher(secretKey: string): TokenCipher {
-  const key = Buffer.from(hkdfSync('sha256', secretKey, 'githubstats', 'token-encryption-v1', 32));
+  // The salt keeps the app's old name on purpose: changing it would make every
+  // stored token unreadable.
+  const key =Buffer.from(hkdfSync('sha256', secretKey, 'githubstats', 'token-encryption-v1', 32));
   return {
     encrypt(plain) {
       const iv = randomBytes(12);

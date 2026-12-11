@@ -1,6 +1,6 @@
 # Installation
 
-This page sets up your own copy of GithubStats. You need:
+This page sets up your own copy of README.cards. You need:
 
 - **Node.js 24 or newer.** The server uses Node's built-in SQLite module and runs its
   TypeScript files directly, so there is no compile step for the server.
@@ -12,8 +12,8 @@ This page sets up your own copy of GithubStats. You need:
 ## 1. Get the code and install packages
 
 ```sh
-git clone <your copy of this repository> githubstats
-cd githubstats
+git clone <your copy of this repository> readme-cards
+cd readme-cards
 npm ci
 ```
 
@@ -120,13 +120,13 @@ user, with the database in the `/data` volume.
 1. Build the image:
 
    ```sh
-   docker build -t githubstats .
+   docker build -t readme-cards .
    ```
 
 2. Start a container with your `.env` file and a volume for the database:
 
    ```sh
-   docker run -d --name githubstats --env-file .env -p 127.0.0.1:3000:3000 -v githubstats-data:/data githubstats
+   docker run -d --name readme-cards --env-file .env -p 127.0.0.1:3000:3000 -v readme-cards-data:/data readme-cards
    ```
 
 Inside the container the server listens on all interfaces (`HOST=0.0.0.0`), and

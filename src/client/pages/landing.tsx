@@ -104,7 +104,7 @@ export function Landing({ me, error }: { me: Me | null; error?: string | null })
       </section>
 
       <footer class="footer">
-        <span>GithubStats: stats cards from your public GitHub data.</span>
+        <span>README.cards: stats cards from your public GitHub data.</span>
         <span>Not affiliated with GitHub, Inc.</span>
       </footer>
     </div>

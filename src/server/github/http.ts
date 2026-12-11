@@ -35,7 +35,7 @@ const TIMEOUT_MS = 15_000;
 export function createHttp(token: string | null, fetchImpl: typeof fetch = fetch): GitHubHttp {
   const headers = (accept = 'application/vnd.github+json'): Record<string, string> => ({
     accept,
-    'user-agent': 'githubstats-cards',
+    'user-agent': 'readme-cards',
     'x-github-api-version': '2022-11-28',
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   });
@@ -95,7 +95,7 @@ export function createHttp(token: string | null, fetchImpl: typeof fetch = fetch
     },
 
     async image(url: string) {
-      const res = await fetchImpl(url, { headers: { 'user-agent': 'githubstats-cards' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const res = await fetchImpl(url, { headers: { 'user-agent': 'readme-cards' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (!res.ok) return fail(res);
       const type = res.headers.get('content-type')?.split(';')[0]?.trim() ?? 'image/png';
       return { type, bytes: new Uint8Array(await res.arrayBuffer()) };

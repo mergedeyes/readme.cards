@@ -25,7 +25,7 @@ export function createOAuthClient(config: Config, fetchImpl: typeof fetch = fetc
     async exchange(code) {
       const res = await fetchImpl('https://github.com/login/oauth/access_token', {
         method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'githubstats-cards' },
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'readme-cards' },
         body: JSON.stringify({ client_id: config.githubClientId, client_secret: config.githubClientSecret, code, redirect_uri: redirectUri }),
         signal: AbortSignal.timeout(15_000),
       });
@@ -42,7 +42,7 @@ export function createOAuthClient(config: Config, fetchImpl: typeof fetch = fetc
           accept: 'application/vnd.github+json',
           authorization: `Basic ${basic}`,
           'content-type': 'application/json',
-          'user-agent': 'githubstats-cards',
+          'user-agent': 'readme-cards',
         },
         body: JSON.stringify({ access_token: token }),
         signal: AbortSignal.timeout(15_000),
