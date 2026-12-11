@@ -43,7 +43,9 @@ const pruneTimer = setInterval(() => db.prune(), 60 * 60 * 1000);
 pruneTimer.unref();
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
-  console.log(`GitHub stats cards running on http://${info.address}:${info.port} (public address ${config.baseUrl})`);
+  // Only BASE_URL is printed as a link: opened under any other address, the
+  // sign-in cookie and the same-site check don't match, and signing in fails.
+  console.log(`GitHub stats cards running at ${config.baseUrl} (listening on ${info.address}, port ${info.port})`);
 });
 
 function shutdown() {
