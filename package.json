@@ -1,5 +1,5 @@
 {
-  "name": "githubstats",
+  "name": "readme-cards",
   "version": "0.1.0",
   "private": true,
   "description": "Build your own GitHub stats cards for your profile and every repo, and embed them as live SVG links.",

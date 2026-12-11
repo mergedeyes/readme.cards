@@ -16,7 +16,7 @@ function TopBar({ me, path }: { me: Me | null; path: string }) {
     <header class="topbar">
       <Link href="/" class="brand">
         <Logo />
-        GithubStats
+        README.cards
       </Link>
       {me ? (
         <nav class="nav">

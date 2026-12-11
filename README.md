@@ -1,4 +1,4 @@
-# GithubStats
+# README.cards
 
 Build your own GitHub stats cards for your profile and for every one of your repositories, and
 put them in any README as live images.

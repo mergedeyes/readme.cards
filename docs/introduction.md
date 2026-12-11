@@ -1,6 +1,6 @@
 # Introduction
 
-GithubStats is a website you host yourself. People sign in with their GitHub account, build
+README.cards is a website you host yourself. People sign in with their GitHub account, build
 stats cards from their own public data, and put the cards in a README or on any web page. Each
 card is an SVG image behind a fixed link, and the server redraws it with fresh data.
 

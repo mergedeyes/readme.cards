@@ -1,6 +1,6 @@
 # Develop locally
 
-This guide runs GithubStats on your own machine for working on the code. The editor reloads as
+This guide runs README.cards on your own machine for working on the code. The editor reloads as
 you change it, and the server restarts on its own.
 
 ## Steps

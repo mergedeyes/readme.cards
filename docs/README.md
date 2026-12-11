@@ -1,6 +1,6 @@
-# GithubStats documentation
+# README.cards documentation
 
-GithubStats is a self-hosted website for building GitHub stats cards. New here? Start with the
+README.cards is a self-hosted website for building GitHub stats cards. New here? Start with the
 [introduction](introduction.md), then [install](installation.md) your own copy.
 
 ## Getting started
