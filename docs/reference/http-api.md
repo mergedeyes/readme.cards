@@ -14,6 +14,9 @@ do, a script can do too.
 - **Errors** come as JSON: `{ "error": "<message>" }`. When a card or settings are not valid,
   `details` lists every problem, such as `"width: must be between 300 and 1400"`.
 - **Times** are milliseconds since 1 January 1970 (UTC).
+- **Caching.** Answers under `/api` and `/auth` carry `Cache-Control: no-store`, so neither
+  browsers nor a CDN in front of the site keep them. Only card links and sample previews may be
+  cached.
 
 ## Overview
 

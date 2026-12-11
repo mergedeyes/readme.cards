@@ -104,6 +104,15 @@ describe('sign-in', () => {
     assert.equal((await request('/api/cards', { cookie: 'gs_session=nope' })).status, 401);
   });
 
+  it('keeps account answers out of shared caches', async () => {
+    const cookie = await signIn();
+    for (const path of ['/api/me', '/api/cards', '/api/repos', '/auth/login']) {
+      assert.equal((await request(path, { cookie })).headers.get('cache-control'), 'no-store', path);
+    }
+    assert.equal((await request('/api/cards')).headers.get('cache-control'), 'no-store', 'errors too');
+    assert.equal((await request('/api/samples/streak.svg')).headers.get('cache-control'), 'public, max-age=3600');
+  });
+
   it('signs out', async () => {
     const cookie = await signIn();
     assert.equal((await request('/auth/logout', { method: 'POST', cookie })).status, 204);

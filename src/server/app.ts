@@ -79,6 +79,16 @@ export function createApp(deps: AppDeps) {
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
   });
 
+  // Answers about an account must never be kept by a shared cache, such as a
+  // CDN in front of the site, or one person's data could reach another. Routes
+  // that are safe to cache, like the sample previews, set their own header.
+  for (const path of ['/api/*', '/auth/*']) {
+    app.use(path, async (c, next) => {
+      await next();
+      if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
+    });
+  }
+
   // Session lookup. The cookie holds a random token; only its hash is stored.
   app.use('*', async (c, next) => {
     const token = getCookie(c, SESSION_COOKIE);
