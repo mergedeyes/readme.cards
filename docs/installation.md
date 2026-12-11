@@ -62,7 +62,8 @@ The app never asks for any scopes, so you don't set any permissions here.
 All other settings have defaults. [Configuration](reference/configuration.md) lists every one.
 
 > Keep `SECRET_KEY` safe and don't change it later. With a new key, the stored tokens can't be
-> read any more, and everyone has to sign in again.
+> read any more: cards keep showing their last data, and everyone has to sign in again to
+> refresh them.
 
 ## 4. Build and start
 

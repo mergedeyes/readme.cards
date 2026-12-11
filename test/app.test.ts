@@ -209,6 +209,17 @@ describe('repos and account', () => {
     assert.equal((await request(`/c/${created.id}.svg`)).status, 404);
   });
 
+  it('asks for a new sign-in when the stored token no longer decrypts', async () => {
+    const cookie = await signIn();
+    const [created] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [newCard([newWidget('profile-stats')])] }) })).json();
+    // What a changed SECRET_KEY looks like to the server.
+    db.upsertUser({ id: 1, login: 'sample-dev', name: null, avatarUrl: '', token: createTokenCipher('another key that is 32 chars long').encrypt('gho_token') });
+    const card = await request(`/c/${created.id}.svg`);
+    assert.equal(card.status, 200);
+    assertWellFormedSvg(await card.text());
+    assert.equal((await (await request('/api/me', { cookie })).json()).tokenValid, false);
+  });
+
   it('forgets the GitHub data cached for a deleted account', async () => {
     const cookie = await signIn();
     const card = newCard([newWidget('profile-header'), newWidget('streak')]);

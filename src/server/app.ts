@@ -22,6 +22,7 @@ import { cardId, randomToken, safeEqual, sha256, type TokenCipher } from './cryp
 import type { DataLoader, Owner } from './data.ts';
 import type { CardRow, Db, UserRow } from './db.ts';
 import type { GitHubApi } from './github/api.ts';
+import { GitHubError } from './github/http.ts';
 import { SAMPLE_REPO } from './github/sample.ts';
 import type { OAuthClient } from './oauth.ts';
 import { renderCard, type CardNames } from './render/card.ts';
@@ -99,13 +100,43 @@ export function createApp(deps: AppDeps) {
   const sessionCookie = (c: Context<Env>, value: string, maxAge: number) =>
     setCookie(c, SESSION_COOKIE, value, { httpOnly: true, secure: config.secureCookies, sameSite: 'Lax', path: '/', maxAge });
 
+  // A stored token that no longer decrypts, because SECRET_KEY was changed, is
+  // handled like one GitHub revoked: cached data is still shown, nothing new is
+  // fetched, and the owner is asked to sign in again.
+  const locked = () => Promise.reject(new GitHubError('The stored GitHub token cannot be decrypted.', 401, 'auth'));
+  const lockedApi: GitHubApi = {
+    viewer: locked,
+    profile: locked,
+    contributionHistory: locked,
+    repos: locked,
+    repo: locked,
+    contributors: locked,
+    commitActivity: locked,
+    codeFrequency: locked,
+    starHistory: locked,
+    actions: locked,
+    loc: locked,
+    image: locked,
+  };
+
+  function apiForUser(user: UserRow): GitHubApi {
+    let token: string;
+    try {
+      token = cipher.decrypt(user.token);
+    } catch {
+      if (user.token_valid === 1) db.markTokenInvalid(user.id);
+      return lockedApi;
+    }
+    return deps.apiFor(token);
+  }
+
   function ownerFor(user: UserRow, api?: GitHubApi): Owner {
     const settings = db.listRepoSettings(user.id);
     return {
       userId: user.id,
       login: user.login,
       name: user.name,
-      api: api ?? deps.apiFor(cipher.decrypt(user.token)),
+      api: api ?? apiForUser(user),
       repoSettings: (repo) => settings.get(repo.toLowerCase()) ?? DEFAULT_REPO_SETTINGS,
       onAuthFailure: () => db.markTokenInvalid(user.id),
     };
