@@ -109,7 +109,11 @@ const REPOS: RepoSummary[] = [
 export const SAMPLE_REPO = 'sample-dev/aurora-cli';
 
 export function createSampleApi(now = Date.now()): GitHubApi {
-  const calendar = sampleCalendar(371, now);
+  const createdAt = '2019-04-02T10:00:00Z';
+  // One history from the join date, so the heatmap, the yearly total and the
+  // streak widget all show the same days.
+  const history = sampleCalendar(Math.ceil((now - Date.parse(createdAt)) / 86_400_000), now);
+  const calendar = history.slice(-371);
   const profile: Profile = {
     id: 1,
     login: 'sample-dev',
@@ -119,7 +123,7 @@ export function createSampleApi(now = Date.now()): GitHubApi {
     company: 'Open Source',
     websiteUrl: 'https://example.com',
     avatarUrl: '',
-    createdAt: '2019-04-02T10:00:00Z',
+    createdAt,
     followers: 412,
     following: 87,
     publicRepos: REPOS.length,
@@ -166,7 +170,7 @@ export function createSampleApi(now = Date.now()): GitHubApi {
       return profile;
     },
     async contributionHistory() {
-      return sampleCalendar(900, now);
+      return history;
     },
     async repos() {
       return REPOS;
