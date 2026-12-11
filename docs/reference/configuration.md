@@ -1,0 +1,46 @@
+# Configuration
+
+The server is configured with environment variables. `npm start` and `npm run dev` read them
+from a `.env` file in the project folder if there is one; variables set in the environment win
+over the file. `.env.example` is a starting point.
+
+When a value is missing or wrong, the server stops at start with a message that names the
+variable.
+
+## Required
+
+| Variable | Description | Example |
+| --- | --- | --- |
+| `BASE_URL` | The public address of the site, with `http://` or `https://` and without a trailing slash. GitHub sends people back to `BASE_URL/auth/callback` after sign-in, card links start with it, and requests that change data must come from it. With `https://`, cookies are only sent over HTTPS. | `https://stats.example.com` |
+| `GITHUB_CLIENT_ID` | The Client ID of your GitHub OAuth App. | |
+| `GITHUB_CLIENT_SECRET` | A client secret of your GitHub OAuth App. | |
+| `SECRET_KEY` | At least 32 characters. Encrypts the stored GitHub tokens. If you change it, the stored tokens can't be read any more, and everyone has to sign in again. | Output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+
+## Optional
+
+| Variable | Default | Allowed | Description |
+| --- | --- | --- | --- |
+| `PORT` | `3000` | 1–65535 | The port the server listens on. In development, the editor's server forwards to this port. |
+| `HOST` | `127.0.0.1` | an address | The address the server listens on. `127.0.0.1` only accepts connections from the same machine; use `0.0.0.0` to accept them from everywhere. |
+| `DATABASE_PATH` | `./data/githubstats.db` | a file path | The SQLite database file. Its folder is created if needed. |
+| `CLIENT_DIR` | `dist/client` in the project folder | a folder path | Where the built editor is. Only needed if you move the build output. |
+| `CARD_CACHE_SECONDS` | `1800` | 0–86400 | How long browsers and GitHub's image proxy may keep a card image. Cards with a widget that is still loading use at most 60 seconds. |
+| `DATA_TTL_MINUTES` | `60` | 1–10080 | How long data fetched from GitHub counts as fresh. Older data is still shown while new data is fetched in the background. Commits per week and code frequency stay fresh three times as long; GitHub Actions at most 15 minutes; star history at least 12 hours. |
+| `LOC_MAX_REPO_MB` | `300` | 1–10000 | The largest repository, in megabytes, whose lines of code are counted. Larger repositories show a message instead. |
+
+## Fixed values
+
+These are set in the code, not by configuration.
+
+| What | Value |
+| --- | --- |
+| Session length after sign-in | 30 days |
+| Cards per account | 200 |
+| Widgets per card | 16 |
+| How long a card link waits for GitHub data before it shows *Still loading* | 8 seconds |
+| How long the editor preview waits for GitHub data | 25 seconds |
+| Largest request body to the API | 512 KB |
+| Line counts running at the same time | 2 |
+| How long a line count stays fresh | 30 days, or until the next commit or settings change |
+| Files skipped in the line count | larger than 1 MB, or binary |
+| How long cached data is kept as a fallback | 30 days (60 days for line counts) |

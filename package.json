@@ -1,0 +1,31 @@
+{
+  "name": "githubstats",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Build your own GitHub stats cards for your profile and every repo, and embed them as live SVG links.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env src/server/main.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test 'test/**/*.test.ts'",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.1",
+    "linguist-languages": "^9.6.0",
+    "preact": "^11.3.0",
+    "tar-stream": "^3.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/tar-stream": "^3.1.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
