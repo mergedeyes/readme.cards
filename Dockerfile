@@ -1,3 +1,8 @@
+# check=skip=SecretsUsedInArgOrEnv
+# The secret ENV vars below are declared empty on purpose, so bunny.net lists
+# them in the Magic Containers dashboard. No value is baked into the image, so
+# BuildKit's SecretsUsedInArgOrEnv warning is a false positive.
+
 # Builds the editor in a throwaway stage, then runs the server with production
 # packages only. The server's TypeScript runs directly on Node, so src/ is copied
 # as it is.
@@ -12,10 +17,21 @@ COPY src ./src
 RUN npm run build
 
 FROM node:26-slim
+# Every setting the server reads, declared so bunny.net detects them and only
+# the values have to be filled in (only ENV, not ARG, ends up in the image
+# config it reads). Empty ones are required: the server refuses to start
+# without them. See docs/reference/configuration.md.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
-    DATABASE_PATH=/data/githubstats.db
+    DATABASE_PATH=/data/githubstats.db \
+    BASE_URL=https://readme.cards \
+    GITHUB_CLIENT_ID="" \
+    GITHUB_CLIENT_SECRET="" \
+    SECRET_KEY="" \
+    CARD_CACHE_SECONDS=1800 \
+    DATA_TTL_MINUTES=60 \
+    LOC_MAX_REPO_MB=300
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
