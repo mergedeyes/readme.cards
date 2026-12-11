@@ -104,6 +104,7 @@ export function openDb(path: string) {
     getCache: db.prepare('SELECT value, fresh_until, keep_until FROM cache WHERE key = ?'),
     putCache: db.prepare(`INSERT INTO cache (key, value, fresh_until, keep_until) VALUES (?, ?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, fresh_until = excluded.fresh_until, keep_until = excluded.keep_until`),
+    deleteCache: db.prepare('DELETE FROM cache WHERE key = ?'),
     pruneCache: db.prepare('DELETE FROM cache WHERE keep_until < ?'),
     pruneSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
   };
@@ -165,6 +166,7 @@ export function openDb(path: string) {
 
     getCache: (key: string) => stmt.getCache.get(key) as { value: string; fresh_until: number; keep_until: number } | undefined,
     putCache: (key: string, value: string, freshUntil: number, keepUntil: number) => void stmt.putCache.run(key, value, freshUntil, keepUntil),
+    deleteCache: (key: string) => void stmt.deleteCache.run(key),
 
     prune() {
       const t = now();

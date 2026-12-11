@@ -64,8 +64,8 @@ See [Configuration](reference/configuration.md) to change these times.
 - The GitHub token is stored encrypted in the database (AES-256-GCM, with a key derived from
   `SECRET_KEY`).
 - Card links are public on purpose: anyone with the link can see the card, but not the editor.
-- **Account → Delete account** removes your cards, repository settings and stored token, and
-  asks GitHub to revoke the app's access.
+- **Account → Delete account** removes your cards, repository settings, stored token and the
+  profile data cached for your account, and asks GitHub to revoke the app's access.
 
 ## What it does not do (yet)
 

@@ -208,6 +208,16 @@ describe('repos and account', () => {
     assert.equal(db.getUser(1), undefined);
     assert.equal((await request(`/c/${created.id}.svg`)).status, 404);
   });
+
+  it('forgets the GitHub data cached for a deleted account', async () => {
+    const cookie = await signIn();
+    const card = newCard([newWidget('profile-header'), newWidget('streak')]);
+    assert.equal((await request('/api/preview', { method: 'POST', cookie, body: JSON.stringify({ config: card }) })).status, 200);
+    assert.ok(db.getCache('profile:1') && db.getCache('history:1'));
+    assert.equal((await request('/api/me', { method: 'DELETE', cookie })).status, 204);
+    assert.equal(db.getCache('profile:1'), undefined);
+    assert.equal(db.getCache('history:1'), undefined);
+  });
 });
 
 describe('samples and pages', () => {

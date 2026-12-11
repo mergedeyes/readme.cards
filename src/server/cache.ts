@@ -13,6 +13,7 @@ export interface CacheOptions {
 
 export interface Cache {
   get<T>(key: string, opts: CacheOptions, load: () => Promise<T>): Promise<T>;
+  drop(key: string): void;
   // Waits for any background refreshes to finish; used by tests.
   idle(): Promise<void>;
 }
@@ -49,6 +50,9 @@ export function createCache(db: Db, now: () => number = Date.now): Cache {
         return value;
       }
       return refresh(key, opts, load);
+    },
+    drop(key: string) {
+      db.deleteCache(key);
     },
     async idle() {
       while (inflight.size > 0) await Promise.allSettled([...inflight.values()]);

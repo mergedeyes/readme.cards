@@ -230,6 +230,7 @@ export function createApp(deps: AppDeps) {
       console.error('Revoking the GitHub grant failed:', err);
     }
     db.deleteUser(u.id);
+    deps.loader.forgetUser(u.id);
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.body(null, 204);
   });

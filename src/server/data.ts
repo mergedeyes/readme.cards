@@ -253,6 +253,13 @@ export function createDataLoader(cache: Cache, opts: DataOptions) {
     // The repo picker uses the same cached list as the profile widgets.
     listRepos: repos,
 
+    // Removes what was cached under an account's id when the account is
+    // deleted. Repo data is shared by everyone who shows the repo, so it stays
+    // and runs out on its own. A new cache key with a user id belongs here too.
+    forgetUser(userId: number) {
+      for (const key of [`profile:${userId}`, `repos:${userId}`, `history:${userId}`]) cache.drop(key);
+    },
+
     loadWidget(o: Owner, w: WidgetConfig): Promise<WidgetData> {
       return (loaders[w.type] as (o: Owner, w: WidgetConfig) => Promise<unknown>)(o, w).then(
         (data) => ({ ok: true, data }),

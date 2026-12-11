@@ -87,8 +87,9 @@ Answers `null` when nobody is signed in, or:
 
 ### `DELETE /api/me`
 
-Deletes your cards, repository settings, sessions and stored token, and asks GitHub to
-revoke the app's access. Answers `204`. If GitHub can't be reached, the account is deleted anyway; you can then remove the app under **GitHub →
+Deletes your cards, repository settings, sessions and stored token, and the profile data
+cached for your account. It also asks GitHub to revoke the app's access. Answers `204`. If GitHub
+can't be reached, the account is deleted anyway; you can then remove the app under **GitHub →
 Settings → Applications**.
 
 ## Repositories
