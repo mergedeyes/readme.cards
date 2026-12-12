@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Me, RepoListItem } from '../../shared/api.ts';
 import type { Field } from '../../shared/fields.ts';
-import { CARD_FIELDS, COLOR_FIELDS, MAX_WIDGETS, newWidget, WIDGET_COMMON_FIELDS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
+import { CARD_FIELDS, COLOR_FIELDS, MAX_WIDGETS, MIN_TEXT_SIZE, newWidget, WIDGET_COMMON_FIELDS, withoutAnimation, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
 import { findTheme, THEMES, type ThemeColors } from '../../shared/themes.ts';
 import { WIDGETS, widgetSpec, type WidgetType } from '../../shared/widgets.ts';
 import { api, cardUrl, loadRepos, RequestError } from '../api.ts';
@@ -23,6 +23,9 @@ function usePreview(config: CardConfig | null) {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The fade-in plays in the first preview only; replaying it after every edit
+  // would make the preview flicker.
+  const played = useRef(false);
   const key = config ? JSON.stringify(config) : '';
 
   useEffect(() => {
@@ -47,7 +50,8 @@ function usePreview(config: CardConfig | null) {
 
   useEffect(() => {
     if (!svg) return;
-    const next = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    const next = URL.createObjectURL(new Blob([played.current ? withoutAnimation(svg) : svg], { type: 'image/svg+xml' }));
+    played.current = true;
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [svg]);
@@ -85,6 +89,7 @@ function WidgetItem(props: {
   total: number;
   open: boolean;
   columns: number;
+  cardTextSize: number;
   repos: RepoListItem[];
   languages: string[];
   dragging: boolean;
@@ -162,6 +167,14 @@ function WidgetItem(props: {
                 onChange={(v) => props.onChange({ ...w, span: v as number })}
               />
             ) : null}
+            <FieldInput
+              field={{ key: 'ownTextSize', label: 'Own text size', kind: 'toggle', default: false, help: 'Off uses the text size of the card.' }}
+              value={w.textSize > 0}
+              onChange={(v) => props.onChange({ ...w, textSize: v ? props.cardTextSize : 0 })}
+            />
+            {w.textSize > 0 ? (
+              <FieldInput field={{ ...commonField('textSize'), min: MIN_TEXT_SIZE } as Field} value={w.textSize} onChange={(v) => props.onChange({ ...w, textSize: v as number })} />
+            ) : null}
             <FieldsForm
               fields={spec.fields}
               values={w.options}
@@ -175,17 +188,21 @@ function WidgetItem(props: {
   );
 }
 
-function EmbedPanel({ me, id, name, svg, dirty }: { me: Me; id: string; name: string; svg: string | null; dirty: boolean }) {
+function EmbedPanel({ me, id, name, credit, svg, dirty }: { me: Me; id: string; name: string; credit: boolean; svg: string | null; dirty: boolean }) {
   const [tab, setTab] = useState<'markdown' | 'html' | 'url' | 'picture'>('markdown');
   const [lightTheme, setLightTheme] = useState('github-light');
   const [darkTheme, setDarkTheme] = useState('github-dark');
   const url = cardUrl(me.baseUrl, id);
   const alt = name.replace(/["[\]<>]/g, '');
+  // With the credit line on, a click on the card leads to this site. GitHub
+  // shows the card as a plain image, so a link inside the SVG cannot be clicked.
+  const site = me.baseUrl;
+  const picture = `<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${cardUrl(me.baseUrl, id, darkTheme)}" />\n  <img src="${cardUrl(me.baseUrl, id, lightTheme)}" alt="${alt}" />\n</picture>`;
   const code = {
-    markdown: `![${alt}](${url})`,
-    html: `<img src="${url}" alt="${alt}" />`,
+    markdown: credit ? `[![${alt}](${url})](${site})` : `![${alt}](${url})`,
+    html: credit ? `<a href="${site}"><img src="${url}" alt="${alt}" /></a>` : `<img src="${url}" alt="${alt}" />`,
     url,
-    picture: `<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${cardUrl(me.baseUrl, id, darkTheme)}" />\n  <img src="${cardUrl(me.baseUrl, id, lightTheme)}" alt="${alt}" />\n</picture>`,
+    picture: credit ? `<a href="${site}">\n${picture}\n</a>` : picture,
   }[tab];
 
   async function png() {
@@ -259,6 +276,15 @@ function EmbedPanel({ me, id, name, svg, dirty }: { me: Me; id: string; name: st
   );
 }
 
+// JSON with object keys sorted. The server stores some objects, such as the
+// custom colours, in its own key order, so plain JSON of an unchanged card could
+// differ from the saved one and the card would look unsaved.
+function configKey(config: CardConfig): string {
+  return JSON.stringify(config, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value,
+  );
+}
+
 export function EditorPage({ id, me }: { id: string; me: Me }) {
   const [config, setConfig] = useState<CardConfig | null>(null);
   const [savedJson, setSavedJson] = useState('');
@@ -272,13 +298,13 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [backdrop, setBackdrop] = useState<'readme-dark' | 'readme-light' | 'checker'>('readme-dark');
   const preview = usePreview(config);
-  const dirty = config !== null && JSON.stringify(config) !== savedJson;
+  const dirty = config !== null && configKey(config) !== savedJson;
 
   useEffect(() => {
     api.card(id).then(
       (record) => {
         setConfig(record.config);
-        setSavedJson(JSON.stringify(record.config));
+        setSavedJson(configKey(record.config));
         setBackdrop(findTheme(record.config.theme).light ? 'readme-light' : 'readme-dark');
       },
       (err: Error) => setLoadError(err.message),
@@ -302,8 +328,12 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
     setSaving(true);
     setSaveError(null);
     try {
-      const record = await api.saveCard(id, config);
-      setSavedJson(JSON.stringify(record.config));
+      const sent = config;
+      const record = await api.saveCard(id, sent);
+      setSavedJson(configKey(record.config));
+      // Take the stored version, which the server may have tidied, unless the
+      // card was changed while it was being saved.
+      setConfig((current) => (current === sent ? record.config : current));
       toast('Saved');
     } catch (err) {
       setSaveError(describeError(err));
@@ -312,16 +342,21 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
     }
   }
 
+  // Ctrl+S calls the save of the latest render. A listener added in an effect
+  // could still hold an older one right after an edit, and save the card as it
+  // was before that edit.
+  const saveRef = useRef(save);
+  saveRef.current = save;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
-        void save();
+        void saveRef.current();
       }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   if (loadError) {
     return (
@@ -357,7 +392,7 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
   async function remove() {
     if (!confirm(`Delete "${config!.name}"? READMEs that show it will show "card not found" instead.`)) return;
     await api.deleteCard(id);
-    setSavedJson(JSON.stringify(config));
+    setSavedJson(configKey(config!));
     setLeaveGuard(null);
     toast('Card deleted');
     navigate('/cards');
@@ -394,6 +429,7 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
                   total={config.widgets.length}
                   open={openWidget === w.id}
                   columns={config.columns}
+                  cardTextSize={config.textSize}
                   repos={repos}
                   languages={languages}
                   dragging={dragFrom === i}
@@ -547,7 +583,7 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
           {preview.error ? <div class="banner error">{preview.error}</div> : null}
           {preview.url ? <img src={preview.url} alt="Card preview" style={{ opacity: preview.loading ? 0.6 : 1 }} /> : !preview.error ? <Spinner /> : null}
         </div>
-        <EmbedPanel me={me} id={id} name={config.name} svg={preview.svg} dirty={dirty} />
+        <EmbedPanel me={me} id={id} name={config.name} credit={config.credit} svg={preview.svg} dirty={dirty} />
       </main>
     </div>
   );

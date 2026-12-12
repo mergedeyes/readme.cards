@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DEFAULT_REPO_SETTINGS, newCard, newWidget } from '../src/shared/card.ts';
+import { DEFAULT_REPO_SETTINGS, newCard, newWidget, withoutAnimation } from '../src/shared/card.ts';
 import { THEMES } from '../src/shared/themes.ts';
 import { WIDGET_TYPES } from '../src/shared/widgets.ts';
 import { createCache } from '../src/server/cache.ts';
@@ -116,6 +116,57 @@ describe('renderCard', () => {
     assertWellFormedSvg(svg);
     assert.match(svg, /still preparing/);
     assert.match(svg, /Still loading/);
+  });
+
+  it('fades the title and widgets in one after another, unless turned off', () => {
+    const data = new Map([['a', { ok: true as const, data: {} }], ['b', { ok: true as const, data: {} }]]);
+    const card = newCard([newWidget('text', undefined, 'a'), newWidget('text', undefined, 'b')], { title: 'Hi' });
+    const svg = renderCard(card, data, { names });
+    assertWellFormedSvg(svg);
+    assert.match(svg, /prefers-reduced-motion/);
+    assert.equal((svg.match(/class="gs-in"/g) ?? []).length, 3, 'title and two widgets');
+    assert.match(svg, /animation-delay:90ms[\s\S]*animation-delay:180ms/);
+    const still = withoutAnimation(svg);
+    assertWellFormedSvg(still);
+    assert.doesNotMatch(still, /<style/);
+    const off = renderCard({ ...card, animate: false }, data, { names });
+    assert.doesNotMatch(off, /gs-in|<style/);
+  });
+
+  it('scales widgets by the card text size unless a widget sets its own', async () => {
+    const height = (svg: string) => Number(/height="(\d+)"/.exec(svg)![1]);
+    const card = newCard([newWidget('profile-stats', undefined, 'a'), newWidget('top-languages', undefined, 'b')]);
+    const data = await loader.loadCard(sampleOwner(), card, 5000);
+    const normal = renderCard(card, data, { names, now: NOW });
+    assert.doesNotMatch(normal, /scale\(/);
+    const larger = renderCard({ ...card, textSize: 125 }, data, { names, now: NOW });
+    assertWellFormedSvg(larger);
+    assert.equal((larger.match(/transform="scale\(1\.25\)"/g) ?? []).length, 2);
+    assert.ok(height(larger) > height(normal), 'larger text makes the card taller');
+    const own = { ...card, textSize: 125, widgets: [{ ...card.widgets[0]!, textSize: 100 }, card.widgets[1]!] };
+    const mixed = renderCard(own, data, { names, now: NOW });
+    assert.equal((mixed.match(/transform="scale\(1\.25\)"/g) ?? []).length, 1, 'the widget with its own size is not scaled');
+  });
+
+  it('adds the credit line unless the card turns it off', () => {
+    const data = new Map([['w', { ok: true as const, data: {} }]]);
+    const card = newCard([newWidget('text', undefined, 'w')]);
+    const withCredit = renderCard(card, data, { names, credit: 'readme.cards' });
+    assertWellFormedSvg(withCredit);
+    assert.match(withCredit, />Made with readme\.cards</);
+    const without = renderCard({ ...card, credit: false }, data, { names, credit: 'readme.cards' });
+    assert.doesNotMatch(without, /Made with/);
+    const height = (svg: string) => Number(/height="(\d+)"/.exec(svg)![1]);
+    assert.ok(height(withCredit) > height(without), 'the credit line adds height');
+  });
+
+  it('leaves out the description line of a repository without one', () => {
+    const repo = { fullName: 'a/b', name: 'b', description: null, isFork: false, isArchived: false, stars: 1, forks: 0, pushedAt: '2026-01-01T00:00:00Z', primaryLanguage: { name: 'Rust', color: '#dea584' }, languages: [], owned: true };
+    const card = newCard([newWidget('top-repos', undefined, 'w')]);
+    const svg = renderCard(card, new Map([['w', { ok: true as const, data: { repos: [repo] } }]]), { names, now: NOW });
+    assertWellFormedSvg(svg);
+    assert.doesNotMatch(svg, /No description/);
+    assert.match(svg, />Rust</);
   });
 
   it('lets a theme from the URL replace the card colours', () => {

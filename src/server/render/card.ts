@@ -1,4 +1,4 @@
-import { FONT_STACKS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
+import { ANIMATION_STYLE_ID, FONT_STACKS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
 import { widgetSpec } from '../../shared/widgets.ts';
 import type { WidgetData } from '../data.ts';
 import { text, type RenderCtx, type Rendered } from './charts.ts';
@@ -18,11 +18,23 @@ export interface RenderOptions {
   themeOverride?: string;
   names: CardNames;
   now?: number;
+  // The site's host name, for the credit line at the bottom; none leaves it out.
+  credit?: string;
 }
 
 const HEADING_SIZE = 15;
 const HEADING_HEIGHT = 30;
 const GAP = 14;
+// Time between two widgets fading in, and the longest wait for the last one.
+const STAGGER_MS = 90;
+const MAX_DELAY_MS = 900;
+
+const ANIMATION_STYLE =
+  `<style id="${ANIMATION_STYLE_ID}">` +
+  '@keyframes gs-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
+  '.gs-in{animation:gs-in .6s ease-out both}' +
+  '@media (prefers-reduced-motion:reduce){.gs-in{animation:none}}' +
+  '</style>';
 
 export function widgetHeading(w: WidgetConfig, names: CardNames): string {
   if (w.hideTitle) return '';
@@ -55,10 +67,21 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
   const colW = (width - pad * 2 - GAP * (columns - 1)) / columns;
 
   const parts: string[] = [];
+  // Wraps one piece of the card so it fades in after the pieces before it. The
+  // CSS transform needs an element of its own: on an element that already has a
+  // transform attribute it would replace the position.
+  let pieces = 0;
+  const appear = (svg: string) => {
+    if (!card.animate) return svg;
+    const delay = Math.min(pieces++ * STAGGER_MS, MAX_DELAY_MS);
+    return `<g class="gs-in"${delay ? ` style="animation-delay:${delay}ms"` : ''}>${svg}</g>`;
+  };
   let y = pad;
+  const cardScale = card.textSize / 100;
   if (card.title) {
-    parts.push(text(pad, y + 18, truncate(card.title, width - pad * 2, 20, true), { size: 20, color: theme.title, weight: 700 }));
-    y += 38;
+    const size = 20 * cardScale;
+    parts.push(appear(text(pad, y + 18 * cardScale, truncate(card.title, width - pad * 2, size, true), { size: round(size), color: theme.title, weight: 700 })));
+    y += 38 * cardScale;
   }
 
   if (!card.widgets.length) {
@@ -76,7 +99,7 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
       const panel = panels
         ? `<rect x="0.5" y="0.5" width="${round(p.w - 1)}" height="${round(rowH - 1)}" rx="${Math.min(card.borderRadius, 12)}" fill="${esc(theme.panel)}" stroke="${esc(theme.border)}" stroke-opacity="0.7"/>`
         : '';
-      parts.push(`<g transform="translate(${round(p.x)} ${round(y)})">${panel}<g transform="translate(${inner} ${inner})">${p.svg}</g></g>`);
+      parts.push(`<g transform="translate(${round(p.x)} ${round(y)})">${appear(`${panel}<g transform="translate(${inner} ${inner})">${p.svg}</g>`)}</g>`);
     }
     y += rowH + GAP;
     row = [];
@@ -87,7 +110,11 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
     const span = Math.min(w.span, columns);
     if (used + span > columns) flush();
     const boxW = span * colW + (span - 1) * GAP;
-    const ctx: RenderCtx = { theme, width: boxW - inner * 2, compact: card.compactNumbers, uid: `gs-${w.id}`, now };
+    // A widget is drawn at its normal sizes into a narrower box and then scaled
+    // up (or down), so text, icons and charts keep their proportions and every
+    // renderer lays itself out as usual.
+    const scale = (w.textSize || card.textSize) / 100;
+    const ctx: RenderCtx = { theme, width: (boxW - inner * 2) / scale, compact: card.compactNumbers, uid: `gs-${w.id}`, now };
     const heading = widgetHeading(w, opts.names);
     const body = renderWidget(w, data.get(w.id), ctx);
     let svg = '';
@@ -99,11 +126,17 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
       top = HEADING_HEIGHT;
     }
     svg += `<g transform="translate(0 ${top})">${body.svg}</g>`;
-    row.push({ x: pad + used * (colW + GAP), w: boxW, height: top + body.height + inner * 2, svg });
+    if (scale !== 1) svg = `<g transform="scale(${round(scale)})">${svg}</g>`;
+    row.push({ x: pad + used * (colW + GAP), w: boxW, height: (top + body.height) * scale + inner * 2, svg });
     used += span;
   });
   flush();
   if (card.widgets.length) y -= GAP;
+  if (card.credit && opts.credit) {
+    y += 8;
+    parts.push(appear(text(width - pad, y + 10, `Made with ${opts.credit}`, { size: 10, color: theme.muted, anchor: 'end' })));
+    y += 12;
+  }
   const height = Math.ceil(y + pad);
 
   const radius = card.borderRadius;
@@ -116,6 +149,7 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" role="img" aria-label="${esc(label)}">` +
     `<title>${esc(label)}</title>` +
+    (card.animate ? ANIMATION_STYLE : '') +
     background +
     border +
     `<g font-family="${esc(FONT_STACKS[card.font])}">${parts.join('')}</g>` +

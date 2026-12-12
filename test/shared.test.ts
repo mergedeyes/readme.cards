@@ -68,6 +68,20 @@ describe('sanitizeCard', () => {
     assert.deepEqual(r.value.colors, { bg: '#112233' });
     assert.equal(r.errors.length, 1);
   });
+
+  it('accepts a widget text size of 0 or 80 to 150 and gives old cards the defaults', () => {
+    const sized = (textSize: number) => sanitizeCard(newCard([{ ...newWidget('text', undefined, 'a'), textSize }]));
+    assert.deepEqual(sized(0).errors, []);
+    assert.deepEqual(sized(120).errors, []);
+    assert.match(sized(50).errors.join(), /textSize: must be 0/);
+    assert.equal(sized(50).value.widgets[0]!.textSize, 0);
+    const { textSize: _card, ...old } = newCard([newWidget('text', undefined, 'a')]);
+    const { textSize: _widget, ...oldWidget } = old.widgets[0]!;
+    const r = sanitizeCard({ ...old, widgets: [oldWidget] });
+    assert.deepEqual(r.errors, []);
+    assert.equal(r.value.textSize, 100);
+    assert.equal(r.value.widgets[0]!.textSize, 0);
+  });
 });
 
 describe('repo names and settings', () => {
