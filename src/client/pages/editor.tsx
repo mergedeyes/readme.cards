@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Me, RepoListItem } from '../../shared/api.ts';
 import type { Field } from '../../shared/fields.ts';
 import { CARD_FIELDS, COLOR_FIELDS, MAX_WIDGETS, newWidget, WIDGET_COMMON_FIELDS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
@@ -263,6 +263,15 @@ function EmbedPanel({ me, id, name, credit, svg, dirty }: { me: Me; id: string; 
   );
 }
 
+// JSON with object keys sorted. The server stores some objects, such as the
+// custom colours, in its own key order, so plain JSON of an unchanged card could
+// differ from the saved one and the card would look unsaved.
+function configKey(config: CardConfig): string {
+  return JSON.stringify(config, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value,
+  );
+}
+
 export function EditorPage({ id, me }: { id: string; me: Me }) {
   const [config, setConfig] = useState<CardConfig | null>(null);
   const [savedJson, setSavedJson] = useState('');
@@ -276,13 +285,13 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [backdrop, setBackdrop] = useState<'readme-dark' | 'readme-light' | 'checker'>('readme-dark');
   const preview = usePreview(config);
-  const dirty = config !== null && JSON.stringify(config) !== savedJson;
+  const dirty = config !== null && configKey(config) !== savedJson;
 
   useEffect(() => {
     api.card(id).then(
       (record) => {
         setConfig(record.config);
-        setSavedJson(JSON.stringify(record.config));
+        setSavedJson(configKey(record.config));
         setBackdrop(findTheme(record.config.theme).light ? 'readme-light' : 'readme-dark');
       },
       (err: Error) => setLoadError(err.message),
@@ -306,8 +315,12 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
     setSaving(true);
     setSaveError(null);
     try {
-      const record = await api.saveCard(id, config);
-      setSavedJson(JSON.stringify(record.config));
+      const sent = config;
+      const record = await api.saveCard(id, sent);
+      setSavedJson(configKey(record.config));
+      // Take the stored version, which the server may have tidied, unless the
+      // card was changed while it was being saved.
+      setConfig((current) => (current === sent ? record.config : current));
       toast('Saved');
     } catch (err) {
       setSaveError(describeError(err));
@@ -316,16 +329,21 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
     }
   }
 
+  // Ctrl+S calls the save of the latest render. A listener added in an effect
+  // could still hold an older one right after an edit, and save the card as it
+  // was before that edit.
+  const saveRef = useRef(save);
+  saveRef.current = save;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
-        void save();
+        void saveRef.current();
       }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   if (loadError) {
     return (
@@ -361,7 +379,7 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
   async function remove() {
     if (!confirm(`Delete "${config!.name}"? READMEs that show it will show "card not found" instead.`)) return;
     await api.deleteCard(id);
-    setSavedJson(JSON.stringify(config));
+    setSavedJson(configKey(config!));
     setLeaveGuard(null);
     toast('Card deleted');
     navigate('/cards');
