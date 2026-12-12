@@ -29,6 +29,7 @@ do, a script can do too.
 | `GET /auth/callback` | no | Where GitHub sends you back after sign-in. |
 | `POST /auth/logout` | no | Signs out. |
 | `GET /api/me` | no | The signed-in account, or `null`. |
+| `GET /api/legal` | no | Who runs the site, for the legal pages. |
 | `DELETE /api/me` | yes | Deletes the account. |
 | `GET /api/repos` | yes | Your repositories with their settings. |
 | `PUT /api/repos/<owner>/<name>/settings` | yes | Saves the settings of one repository. |
@@ -64,6 +65,20 @@ A session lasts 30 days.
 ### `POST /auth/logout`
 
 Ends the session and deletes the cookie. Answers `204`. Your cards keep working.
+
+### `GET /api/legal`
+
+The operator details from the `OPERATOR_*` settings (see
+[Configuration](configuration.md#legal-pages)). A field that is not set is an empty string.
+
+```json
+{
+  "name": "Erika Mustermann",
+  "address": "Musterstraße 1, 12345 Berlin, Germany",
+  "email": "hello@example.com",
+  "hosting": ""
+}
+```
 
 ### `GET /api/me`
 

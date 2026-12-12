@@ -28,6 +28,25 @@ variable.
 | `DATA_TTL_MINUTES` | `60` | 1–10080 | How long data fetched from GitHub counts as fresh. Older data is still shown while new data is fetched in the background. Commits per week and code frequency stay fresh three times as long; GitHub Actions at most 15 minutes; star history at least 12 hours. |
 | `LOC_MAX_REPO_MB` | `300` | 1–10000 | The largest repository, in megabytes, whose lines of code are counted. Larger repositories show a message instead. |
 
+## Legal pages
+
+The site has an imprint (`/imprint`), a privacy policy (`/privacy`) and terms of service
+(`/terms`), linked at the bottom of every page except the editor. The texts describe what the
+app does; these variables fill in who runs the site. They are optional, but a public site in
+Germany needs at least the name, address and email. Without a name, the pages say that the
+details have not been filled in yet.
+
+| Variable | Default | Description | Example |
+| --- | --- | --- | --- |
+| `OPERATOR_NAME` | (empty) | Your full name, or the name of your company. | `Erika Mustermann` |
+| `OPERATOR_ADDRESS` | (empty) | A postal address where you can be reached, on one line. | `Musterstraße 1, 12345 Berlin, Germany` |
+| `OPERATOR_EMAIL` | (empty) | An email address for questions and data protection requests. | `hello@example.com` |
+| `OPERATOR_HOSTING` | (empty) | Name and address of the hosting provider, for the privacy policy. Left empty, the policy mentions a hosting provider without naming it. | `Example Hosting GmbH, Beispielweg 2, 54321 Hamburg, Germany` |
+
+The texts are a starting point, not legal advice. Check them against your setup, for example
+that you have a data processing agreement with your hosting provider, as the privacy policy
+says.
+
 ## Fixed values
 
 These are set in the code, not by configuration.

@@ -13,6 +13,8 @@ export interface Config {
   dataTtlMinutes: number;
   locMaxRepoMb: number;
   secureCookies: boolean;
+  // Who runs the site, for the imprint and privacy pages. Empty when not set.
+  operator: { name: string; address: string; email: string; hosting: string };
 }
 
 export class ConfigError extends Error {}
@@ -59,5 +61,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataTtlMinutes: integer(env, 'DATA_TTL_MINUTES', 60, 1, 10080),
     locMaxRepoMb: integer(env, 'LOC_MAX_REPO_MB', 300, 1, 10000),
     secureCookies: parsed.protocol === 'https:',
+    operator: {
+      name: env.OPERATOR_NAME?.trim() ?? '',
+      address: env.OPERATOR_ADDRESS?.trim() ?? '',
+      email: env.OPERATOR_EMAIL?.trim() ?? '',
+      hosting: env.OPERATOR_HOSTING?.trim() ?? '',
+    },
   };
 }

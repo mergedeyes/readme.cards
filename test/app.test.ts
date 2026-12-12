@@ -24,6 +24,7 @@ const config: Config = {
   dataTtlMinutes: 60,
   locMaxRepoMb: 300,
   secureCookies: false,
+  operator: { name: 'Erika Mustermann', address: 'Musterstraße 1, 12345 Berlin', email: 'hello@stats.test', hosting: '' },
 };
 
 let db: Db;
@@ -267,5 +268,13 @@ describe('samples and pages', () => {
     const res = await request('/cards');
     assert.equal(res.status, 503);
     assert.equal((await request('/definitely-not-a-page')).status, 404);
+  });
+
+  it('serves the operator details and the legal pages without signing in', async () => {
+    const res = await request('/api/legal');
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { name: 'Erika Mustermann', address: 'Musterstraße 1, 12345 Berlin', email: 'hello@stats.test', hosting: '' });
+    // 503 means "the page belongs to the app, which is not built here", not 404.
+    for (const page of ['/imprint', '/privacy', '/terms']) assert.equal((await request(page)).status, 503, page);
   });
 });

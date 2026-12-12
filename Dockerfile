@@ -19,8 +19,9 @@ RUN npm run build
 FROM node:26-slim
 # Every setting the server reads, declared so bunny.net detects them and only
 # the values have to be filled in (only ENV, not ARG, ends up in the image
-# config it reads). Empty ones are required: the server refuses to start
-# without them. See docs/reference/configuration.md.
+# config it reads). The empty GitHub and SECRET_KEY values are required: the
+# server refuses to start without them. The OPERATOR_* values fill in the
+# legal pages. See docs/reference/configuration.md.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
@@ -31,7 +32,11 @@ ENV NODE_ENV=production \
     SECRET_KEY="" \
     CARD_CACHE_SECONDS=1800 \
     DATA_TTL_MINUTES=60 \
-    LOC_MAX_REPO_MB=300
+    LOC_MAX_REPO_MB=300 \
+    OPERATOR_NAME="" \
+    OPERATOR_ADDRESS="" \
+    OPERATOR_EMAIL="" \
+    OPERATOR_HOSTING=""
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force

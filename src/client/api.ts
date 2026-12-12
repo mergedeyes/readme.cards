@@ -1,4 +1,4 @@
-import type { ApiError, CardRecord, Me, RepoListItem } from '../shared/api.ts';
+import type { ApiError, CardRecord, LegalInfo, Me, RepoListItem } from '../shared/api.ts';
 import type { CardConfig, RepoSettings } from '../shared/card.ts';
 
 export class RequestError extends Error {
@@ -30,6 +30,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 
 export const api = {
   me: () => request<Me | null>('GET', '/api/me'),
+  legal: () => request<LegalInfo>('GET', '/api/legal'),
   deleteAccount: () => request<void>('DELETE', '/api/me'),
   logout: () => request<void>('POST', '/auth/logout'),
   repos: () => request<RepoListItem[]>('GET', '/api/repos'),

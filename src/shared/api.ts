@@ -14,6 +14,15 @@ export interface Me {
   baseUrl: string;
 }
 
+// Who runs the site, for the imprint and privacy pages. Fields are empty when
+// the operator has not set them.
+export interface LegalInfo {
+  name: string;
+  address: string;
+  email: string;
+  hosting: string;
+}
+
 export interface RepoListItem {
   fullName: string;
   description: string | null;
