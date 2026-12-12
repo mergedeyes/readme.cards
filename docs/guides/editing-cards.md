@@ -40,6 +40,8 @@ Open the **Card** section.
 3. Add a **Card title** if you want a line at the top of the card.
 4. Set the font, corner radius, border, background gradient, the panels behind each widget and
    short numbers (1.2k instead of 1,234).
+5. Leave **Fade in when shown** on to let the widgets appear one after another when someone
+   opens the page with the card. The preview plays this once when the editor opens.
 
 [Cards](../reference/cards.md) lists every card option with its range and default.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DEFAULT_REPO_SETTINGS, newCard, newWidget } from '../src/shared/card.ts';
+import { DEFAULT_REPO_SETTINGS, newCard, newWidget, withoutAnimation } from '../src/shared/card.ts';
 import { THEMES } from '../src/shared/themes.ts';
 import { WIDGET_TYPES } from '../src/shared/widgets.ts';
 import { createCache } from '../src/server/cache.ts';
@@ -116,6 +116,21 @@ describe('renderCard', () => {
     assertWellFormedSvg(svg);
     assert.match(svg, /still preparing/);
     assert.match(svg, /Still loading/);
+  });
+
+  it('fades the title and widgets in one after another, unless turned off', () => {
+    const data = new Map([['a', { ok: true as const, data: {} }], ['b', { ok: true as const, data: {} }]]);
+    const card = newCard([newWidget('text', undefined, 'a'), newWidget('text', undefined, 'b')], { title: 'Hi' });
+    const svg = renderCard(card, data, { names });
+    assertWellFormedSvg(svg);
+    assert.match(svg, /prefers-reduced-motion/);
+    assert.equal((svg.match(/class="gs-in"/g) ?? []).length, 3, 'title and two widgets');
+    assert.match(svg, /animation-delay:90ms[\s\S]*animation-delay:180ms/);
+    const still = withoutAnimation(svg);
+    assertWellFormedSvg(still);
+    assert.doesNotMatch(still, /<style/);
+    const off = renderCard({ ...card, animate: false }, data, { names });
+    assert.doesNotMatch(off, /gs-in|<style/);
   });
 
   it('lets a theme from the URL replace the card colours', () => {
