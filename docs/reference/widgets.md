@@ -16,6 +16,7 @@ Each widget in a card is stored like this:
   "title": "",
   "hideTitle": false,
   "span": 1,
+  "textSize": 0,
   "options": { "count": "code", "layout": "bars", "max": 5, "showFiles": true }
 }
 ```
@@ -27,13 +28,14 @@ Each widget in a card is stored like this:
 | `repo` | Required for repo widgets, ignored for others: the repository as `owner/name`. |
 | `options` | The widget's own options, listed per widget below. A missing option gets its default. |
 
-The other three fields are the same for every widget:
+The other four fields are the same for every widget:
 
 | Key | Label in the editor | Values | Default | Notes |
 | --- | --- | --- | --- | --- |
 | `title` | Heading | text, up to 80 characters | (empty) | |
 | `hideTitle` | Hide heading | `true` / `false` | `false` | |
 | `span` | Columns taken | number, 1–4 | `1` | |
+| `textSize` | Own text size, then Text size | `0`, or a number from 80 to 150 | `0` | In percent, for this widget only. `0` uses the card's `textSize`. |
 
 In a heading, `{user}` is replaced by your name (or your login if you have no name set), and
 `{repo}` by the repository's display name or, without one, its name. An empty `title` uses the

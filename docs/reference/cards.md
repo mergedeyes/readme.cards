@@ -44,6 +44,7 @@ options are in the **Card** section.
 | `title` | Card title | text, up to 80 characters | (empty) | Shown at the top of the card. |
 | `theme` | Theme | one of:<br>`github-dark`: GitHub Dark<br>`github-light`: GitHub Light<br>`aurora`: Aurora<br>`dracula`: Dracula<br>`tokyo-night`: Tokyo Night<br>`catppuccin`: Catppuccin Mocha<br>`nord`: Nord<br>`gruvbox`: Gruvbox<br>`rose-pine`: Rosé Pine<br>`radical`: Radical<br>`solarized-light`: Solarized Light<br>`sakura`: Sakura | `github-dark` | |
 | `font` | Font | one of:<br>`sans`: Sans serif<br>`mono`: Monospace<br>`serif`: Serif | `sans` | |
+| `textSize` | Text size | number, 80–150, in steps of 5 | `100` | In percent. Text, icons and charts grow together, so less fits on a line. A widget can set its own (see [Widgets](widgets.md)). |
 | `width` | Width | number, 300–1400 | `495` | In pixels. 495 fits two cards side by side in a README, 1000 fills the width. |
 | `columns` | Columns | number, 1–4 | `1` | |
 | `borderRadius` | Corner radius | number, 0–32 | `8` | |

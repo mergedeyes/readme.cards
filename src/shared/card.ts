@@ -36,6 +36,7 @@ export const CARD_FIELDS: Field[] = [
     ],
     default: 'sans',
   },
+  { key: 'textSize', label: 'Text size', kind: 'number', min: 80, max: 150, step: 5, default: 100, help: 'In percent. Text, icons and charts grow together, so less fits on a line.' },
   { key: 'width', label: 'Width', kind: 'number', min: 300, max: 1400, step: 1, default: 495, help: 'In pixels. 495 fits two cards side by side in a README, 1000 fills the width.' },
   { key: 'columns', label: 'Columns', kind: 'number', min: 1, max: 4, step: 1, default: 1 },
   { key: 'borderRadius', label: 'Corner radius', kind: 'number', min: 0, max: 32, step: 1, default: 8 },
@@ -51,7 +52,11 @@ export const WIDGET_COMMON_FIELDS: Field[] = [
   { key: 'title', label: 'Heading', kind: 'text', maxLength: 80, default: '', placeholder: 'Default heading' },
   { key: 'hideTitle', label: 'Hide heading', kind: 'toggle', default: false },
   { key: 'span', label: 'Columns taken', kind: 'number', min: 1, max: 4, step: 1, default: 1 },
+  // 0 follows the card's text size; anything else replaces it for this widget.
+  { key: 'textSize', label: 'Text size', kind: 'number', min: 0, max: 150, step: 5, default: 0, help: 'In percent, for this widget only.' },
 ];
+
+export const MIN_TEXT_SIZE = 80;
 
 export interface WidgetConfig {
   id: string;
@@ -61,6 +66,8 @@ export interface WidgetConfig {
   title: string;
   hideTitle: boolean;
   span: number;
+  // Percent; 0 means "same as the card".
+  textSize: number;
   options: Values;
 }
 
@@ -69,6 +76,8 @@ export interface CardConfig {
   title: string;
   theme: string;
   font: FontName;
+  // Percent; scales each widget and the card title.
+  textSize: number;
   width: number;
   columns: number;
   borderRadius: number;
@@ -111,12 +120,18 @@ export function sanitizeCard(input: unknown): Sanitized<CardConfig> {
     const common = sanitize(WIDGET_COMMON_FIELDS, w, where);
     const options = sanitize(spec.fields, w.options, `${where}options.`);
     errors.push(...common.errors, ...options.errors);
+    let textSize = common.value.textSize as number;
+    if (textSize !== 0 && textSize < MIN_TEXT_SIZE) {
+      errors.push(`${where}textSize: must be 0 (same as the card) or between ${MIN_TEXT_SIZE} and 150`);
+      textSize = 0;
+    }
     const widget: WidgetConfig = {
       id,
       type: w.type,
       title: common.value.title as string,
       hideTitle: common.value.hideTitle as boolean,
       span: common.value.span as number,
+      textSize,
       options: options.value,
     };
     if (spec.scope === 'repo') {
@@ -146,6 +161,7 @@ export function newWidget(type: WidgetType, repo?: string, id?: string): WidgetC
     title: '',
     hideTitle: false,
     span: 1,
+    textSize: 0,
     options: defaults(spec.fields),
   };
   if (spec.scope === 'repo' && repo) widget.repo = repo;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Me, RepoListItem } from '../../shared/api.ts';
 import type { Field } from '../../shared/fields.ts';
-import { CARD_FIELDS, COLOR_FIELDS, MAX_WIDGETS, newWidget, WIDGET_COMMON_FIELDS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
+import { CARD_FIELDS, COLOR_FIELDS, MAX_WIDGETS, MIN_TEXT_SIZE, newWidget, WIDGET_COMMON_FIELDS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
 import { findTheme, THEMES, type ThemeColors } from '../../shared/themes.ts';
 import { WIDGETS, widgetSpec, type WidgetType } from '../../shared/widgets.ts';
 import { api, cardUrl, loadRepos, RequestError } from '../api.ts';
@@ -85,6 +85,7 @@ function WidgetItem(props: {
   total: number;
   open: boolean;
   columns: number;
+  cardTextSize: number;
   repos: RepoListItem[];
   languages: string[];
   dragging: boolean;
@@ -161,6 +162,14 @@ function WidgetItem(props: {
                 value={Math.min(w.span, props.columns)}
                 onChange={(v) => props.onChange({ ...w, span: v as number })}
               />
+            ) : null}
+            <FieldInput
+              field={{ key: 'ownTextSize', label: 'Own text size', kind: 'toggle', default: false, help: 'Off uses the text size of the card.' }}
+              value={w.textSize > 0}
+              onChange={(v) => props.onChange({ ...w, textSize: v ? props.cardTextSize : 0 })}
+            />
+            {w.textSize > 0 ? (
+              <FieldInput field={{ ...commonField('textSize'), min: MIN_TEXT_SIZE } as Field} value={w.textSize} onChange={(v) => props.onChange({ ...w, textSize: v as number })} />
             ) : null}
             <FieldsForm
               fields={spec.fields}
@@ -394,6 +403,7 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
                   total={config.widgets.length}
                   open={openWidget === w.id}
                   columns={config.columns}
+                  cardTextSize={config.textSize}
                   repos={repos}
                   languages={languages}
                   dragging={dragFrom === i}

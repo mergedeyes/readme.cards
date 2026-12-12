@@ -118,6 +118,21 @@ describe('renderCard', () => {
     assert.match(svg, /Still loading/);
   });
 
+  it('scales widgets by the card text size unless a widget sets its own', async () => {
+    const height = (svg: string) => Number(/height="(\d+)"/.exec(svg)![1]);
+    const card = newCard([newWidget('profile-stats', undefined, 'a'), newWidget('top-languages', undefined, 'b')]);
+    const data = await loader.loadCard(sampleOwner(), card, 5000);
+    const normal = renderCard(card, data, { names, now: NOW });
+    assert.doesNotMatch(normal, /scale\(/);
+    const larger = renderCard({ ...card, textSize: 125 }, data, { names, now: NOW });
+    assertWellFormedSvg(larger);
+    assert.equal((larger.match(/transform="scale\(1\.25\)"/g) ?? []).length, 2);
+    assert.ok(height(larger) > height(normal), 'larger text makes the card taller');
+    const own = { ...card, textSize: 125, widgets: [{ ...card.widgets[0]!, textSize: 100 }, card.widgets[1]!] };
+    const mixed = renderCard(own, data, { names, now: NOW });
+    assert.equal((mixed.match(/transform="scale\(1\.25\)"/g) ?? []).length, 1, 'the widget with its own size is not scaled');
+  });
+
   it('lets a theme from the URL replace the card colours', () => {
     const card = newCard([newWidget('text', undefined, 'w')], { theme: 'dracula', colors: { bg: '#123456' } });
     const data = new Map([['w', { ok: true as const, data: {} }]]);
