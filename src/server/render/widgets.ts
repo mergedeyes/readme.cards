@@ -70,7 +70,7 @@ function heatLevels(counts: number[]): (count: number) => number {
   return (c) => (c <= 0 ? 0 : c <= q1 ? 1 : c <= q2 ? 2 : c <= q3 ? 3 : 4);
 }
 
-function statRow(x: number, y: number, width: number, iconName: IconName | null, label: string, value: string, ctx: RenderCtx): string {
+export function statRow(x: number, y: number, width: number, iconName: IconName | null, label: string, value: string, ctx: RenderCtx): string {
   const { theme } = ctx;
   const valueW = measure(value, 14, true);
   const labelX = iconName ? x + 26 : x;

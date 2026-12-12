@@ -4,7 +4,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import type { CardRecord, LegalInfo, Me, RepoListItem } from '../shared/api.ts';
+import type { CardRecord, LegalInfo, Me, RepoListItem, SiteStats } from '../shared/api.ts';
 import {
   DEFAULT_REPO_SETTINGS,
   isRepoName,
@@ -19,6 +19,8 @@ import { THEMES } from '../shared/themes.ts';
 import { isWidgetType, widgetSpec } from '../shared/widgets.ts';
 import type { Config } from './config.ts';
 import { noPurge, type CdnPurger } from './cdn.ts';
+import { renderSiteCard } from './render/site.ts';
+import { createSiteStats } from './stats.ts';
 import { cardId, randomToken, safeEqual, sha256, type TokenCipher } from './crypto.ts';
 import type { DataLoader, Owner } from './data.ts';
 import type { CardRow, Db, UserRow } from './db.ts';
@@ -69,7 +71,7 @@ const HTML_CSP = [
 // from running even if a value slipped past escaping.
 const SVG_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 
-const APP_ROUTES = /^\/(cards(\/.*)?|repos|account|imprint|privacy|terms)?$/;
+const APP_ROUTES = /^\/(cards(\/.*)?|repos|account|imprint|privacy|terms|stats)?$/;
 
 export function createApp(deps: AppDeps) {
   const { config, db, cipher, oauth } = deps;
@@ -78,6 +80,7 @@ export function createApp(deps: AppDeps) {
   // Shown in the credit line of every card, e.g. "readme.cards".
   const siteHost = new URL(config.baseUrl).host;
   const cdn = deps.cdn ?? noPurge;
+  const siteStats = createSiteStats(db);
 
   app.use('*', async (c, next) => {
     await next();
@@ -277,6 +280,8 @@ export function createApp(deps: AppDeps) {
 
   // Public: the legal pages must be readable without signing in.
   app.get('/api/legal', (c) => c.json(config.operator satisfies LegalInfo));
+  // Public totals for the stats page; only counts, never single accounts.
+  app.get('/api/stats', (c) => c.json(siteStats() satisfies SiteStats));
 
   app.use('/api/*', async (c, next) => {
     if (c.req.path.startsWith('/api/samples/')) return next();
@@ -392,6 +397,13 @@ export function createApp(deps: AppDeps) {
   app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404));
 
   // --- Public card images ------------------------------------------------------
+
+  // The site's own stats card, e.g. for the project's README.
+  app.get('/stats.svg', (c) => {
+    const themeParam = c.req.query('theme');
+    const themeOverride = THEMES.some((t) => t.id === themeParam) ? themeParam : undefined;
+    return svgResponse(c, renderSiteCard(siteStats(), { themeOverride, credit: siteHost }), 'public, max-age=1800, s-maxage=1800');
+  });
 
   app.get('/c/:file', async (c) => {
     const id = c.req.param('file').replace(/\.svg$/, '');

@@ -23,6 +23,27 @@ export interface LegalInfo {
   hosting: string;
 }
 
+// Site-wide totals for the public stats page. Only counts, never anything about
+// a single account. Deleted accounts and cards are not counted.
+export interface SiteStats {
+  generatedAt: number;
+  totals: { users: number; cards: number; widgets: number };
+  // The last 30 days, oldest first; days are UTC dates (YYYY-MM-DD).
+  daily: { day: string; users: number; cards: number }[];
+  // Most used first. Widgets are counted per widget, themes and fonts per card.
+  widgets: { id: string; count: number }[];
+  themes: { id: string; count: number }[];
+  fonts: { id: string; count: number }[];
+  activity: {
+    // Accounts that signed in or changed a card in the last 7 or 30 days.
+    active7: number;
+    active30: number;
+    // Sign-ins that have not expired or been ended.
+    sessions: number;
+    cardsEdited7: number;
+  };
+}
+
 export interface RepoListItem {
   fullName: string;
   description: string | null;

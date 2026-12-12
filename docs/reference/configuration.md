@@ -55,6 +55,7 @@ These are set in the code, not by configuration.
 | What | Value |
 | --- | --- |
 | Session length after sign-in | 30 days |
+| How often the numbers on the stats page (`/stats`, `/stats.svg`) are worked out | every 5 minutes at most |
 | Cards per account | 200 |
 | Widgets per card | 16 |
 | How long a card link waits for GitHub data before it shows *Still loading* | 8 seconds |

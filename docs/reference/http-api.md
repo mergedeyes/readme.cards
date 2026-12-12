@@ -30,6 +30,8 @@ do, a script can do too.
 | `POST /auth/logout` | no | Signs out. |
 | `GET /api/me` | no | The signed-in account, or `null`. |
 | `GET /api/legal` | no | Who runs the site, for the legal pages. |
+| `GET /api/stats` | no | Site-wide totals for the stats page. |
+| `GET /stats.svg` | no | The site's totals as a card. |
 | `DELETE /api/me` | yes | Deletes the account. |
 | `GET /api/repos` | yes | Your repositories with their settings. |
 | `PUT /api/repos/<owner>/<name>/settings` | yes | Saves the settings of one repository. |
@@ -79,6 +81,40 @@ The operator details from the `OPERATOR_*` settings (see
   "hosting": ""
 }
 ```
+
+### `GET /api/stats`
+
+Site-wide totals for the public stats page (`/stats`). Only counts, never anything about a single
+account; deleted accounts and cards are not counted. The numbers are worked out at most every 5
+minutes. Days are UTC dates.
+
+```json
+{
+  "generatedAt": 1765497600000,
+  "totals": { "users": 12, "cards": 40, "widgets": 97 },
+  "daily": [{ "day": "2026-11-13", "users": 0, "cards": 1 }],
+  "widgets": [{ "id": "profile-stats", "count": 18 }],
+  "themes": [{ "id": "github-dark", "count": 22 }],
+  "fonts": [{ "id": "sans", "count": 31 }],
+  "activity": { "active7": 5, "active30": 9, "sessions": 7, "cardsEdited7": 11 }
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `totals` | Accounts, cards, and widgets on all cards. |
+| `daily` | The last 30 days, oldest first: new accounts and new cards per day. |
+| `widgets` | How often each widget type is used, most used first. |
+| `themes`, `fonts` | How many cards use each theme and font, most used first. |
+| `activity.active7`, `activity.active30` | Accounts that signed in or changed a card in the last 7 or 30 days. |
+| `activity.sessions` | Sign-ins that have not been ended or expired. |
+| `activity.cardsEdited7` | Cards changed in the last 7 days. |
+
+### `GET /stats.svg`
+
+The totals as a card: accounts, cards, widgets, accounts active in the last 30 days, and new cards
+per day over the last 30 days. `?theme=` works as for [card links](cards.md#card-links). Cached
+for 30 minutes.
 
 ### `GET /api/me`
 

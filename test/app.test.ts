@@ -291,6 +291,17 @@ describe('samples and pages', () => {
     assert.equal((await request('/definitely-not-a-page')).status, 404);
   });
 
+  it('serves the site stats, the stats card and the stats page without signing in', async () => {
+    const stats = await request('/api/stats');
+    assert.equal(stats.status, 200);
+    assert.equal((await stats.json()).totals.users, 0);
+    const card = await request('/stats.svg?theme=nord');
+    assert.equal(card.status, 200);
+    assert.match(card.headers.get('content-type') ?? '', /image\/svg\+xml/);
+    assertWellFormedSvg(await card.text());
+    assert.equal((await request('/stats')).status, 503, 'the page belongs to the app, which is not built here');
+  });
+
   it('serves the operator details and the legal pages without signing in', async () => {
     const res = await request('/api/legal');
     assert.equal(res.status, 200);

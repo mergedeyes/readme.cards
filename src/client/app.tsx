@@ -9,6 +9,7 @@ import { Landing } from './pages/landing.tsx';
 import { ImprintPage, PrivacyPage, TermsPage } from './pages/legal.tsx';
 import { NewCardsPage } from './pages/new-cards.tsx';
 import { ReposPage } from './pages/repos.tsx';
+import { StatsPage } from './pages/stats.tsx';
 import { Link, useLocation } from './router.tsx';
 
 function TopBar({ me, path }: { me: Me | null; path: string }) {
@@ -51,6 +52,7 @@ function SiteFooter() {
     <footer class="footer">
       <span>README.cards: stats cards from your public GitHub data. Not affiliated with GitHub, Inc.</span>
       <nav class="footer-links">
+        <Link href="/stats">Stats</Link>
         <Link href="/imprint">Imprint</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
@@ -74,10 +76,11 @@ export function App() {
 
   let page;
   const editor = path.match(/^\/cards\/([A-Za-z0-9_-]{6,32})$/);
-  // The legal pages work signed in and signed out.
+  // The legal pages and the stats work signed in and signed out.
   if (path === '/imprint') page = <ImprintPage />;
   else if (path === '/privacy') page = <PrivacyPage />;
   else if (path === '/terms') page = <TermsPage />;
+  else if (path === '/stats') page = <StatsPage />;
   else if (!me || path === '/') page = <Landing me={me} error={query.get('error')} />;
   else if (path === '/cards') page = <CardsPage me={me} highlight={query.get('new')?.split(',') ?? []} />;
   else if (path === '/cards/new') page = <NewCardsPage preselectedRepo={query.get('repo')} />;
