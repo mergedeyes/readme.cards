@@ -24,6 +24,7 @@ On **Your cards**, click **Edit** on a card. A new card opens in the editor on i
      repo's display name or, without one, its name.
    - **Hide heading**: shows the widget without a heading.
    - **Columns taken**: how many card columns the widget spans.
+   - **Own text size**: gives this widget its own **Text size**, in place of the card's.
    - The widget's own options, listed in the [widget reference](../reference/widgets.md).
 3. Change the order by dragging a widget by its handle (⋮⋮), or with the ↑ and ↓ buttons.
 4. Click **×** to remove a widget.
@@ -38,7 +39,9 @@ Open the **Card** section.
    side), **Full README** (1000) or **Wide** (1200).
 2. Set **Columns**. Widgets fill the columns from left to right, top to bottom.
 3. Add a **Card title** if you want a line at the top of the card.
-4. Set the font, corner radius, border, background gradient, the panels behind each widget and
+4. Set **Text size** to make everything on the card bigger or smaller, in percent. Text, icons
+   and charts grow together, so a widget shows less per line and gets taller.
+5. Set the font, corner radius, border, background gradient, the panels behind each widget and
    short numbers (1.2k instead of 1,234).
 
 [Cards](../reference/cards.md) lists every card option with its range and default.
