@@ -51,6 +51,7 @@ options are in the **Card** section.
 | `gradient` | Background gradient | `true` / `false` | `false` | |
 | `panels` | Panel behind each widget | `true` / `false` | `true` | Only on cards with more than one widget. |
 | `compactNumbers` | Short numbers (1.2k) | `true` / `false` | `true` | |
+| `credit` | Show where the card comes from | `true` / `false` | `true` | A small line at the bottom, so others can make their own. The embed code then also links the card to the site. |
 
 **Columns and widths.** The card is split into `columns` columns of equal width. Widgets fill
 them from left to right, top to bottom; a widget takes `span` columns (at most `columns`). The

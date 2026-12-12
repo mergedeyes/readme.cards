@@ -118,6 +118,18 @@ describe('renderCard', () => {
     assert.match(svg, /Still loading/);
   });
 
+  it('adds the credit line unless the card turns it off', () => {
+    const data = new Map([['w', { ok: true as const, data: {} }]]);
+    const card = newCard([newWidget('text', undefined, 'w')]);
+    const withCredit = renderCard(card, data, { names, credit: 'readme.cards' });
+    assertWellFormedSvg(withCredit);
+    assert.match(withCredit, />Made with readme\.cards</);
+    const without = renderCard({ ...card, credit: false }, data, { names, credit: 'readme.cards' });
+    assert.doesNotMatch(without, /Made with/);
+    const height = (svg: string) => Number(/height="(\d+)"/.exec(svg)![1]);
+    assert.ok(height(withCredit) > height(without), 'the credit line adds height');
+  });
+
   it('leaves out the description line of a repository without one', () => {
     const repo = { fullName: 'a/b', name: 'b', description: null, isFork: false, isArchived: false, stars: 1, forks: 0, pushedAt: '2026-01-01T00:00:00Z', primaryLanguage: { name: 'Rust', color: '#dea584' }, languages: [], owned: true };
     const card = newCard([newWidget('top-repos', undefined, 'w')]);

@@ -175,17 +175,21 @@ function WidgetItem(props: {
   );
 }
 
-function EmbedPanel({ me, id, name, svg, dirty }: { me: Me; id: string; name: string; svg: string | null; dirty: boolean }) {
+function EmbedPanel({ me, id, name, credit, svg, dirty }: { me: Me; id: string; name: string; credit: boolean; svg: string | null; dirty: boolean }) {
   const [tab, setTab] = useState<'markdown' | 'html' | 'url' | 'picture'>('markdown');
   const [lightTheme, setLightTheme] = useState('github-light');
   const [darkTheme, setDarkTheme] = useState('github-dark');
   const url = cardUrl(me.baseUrl, id);
   const alt = name.replace(/["[\]<>]/g, '');
+  // With the credit line on, a click on the card leads to this site. GitHub
+  // shows the card as a plain image, so a link inside the SVG cannot be clicked.
+  const site = me.baseUrl;
+  const picture = `<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${cardUrl(me.baseUrl, id, darkTheme)}" />\n  <img src="${cardUrl(me.baseUrl, id, lightTheme)}" alt="${alt}" />\n</picture>`;
   const code = {
-    markdown: `![${alt}](${url})`,
-    html: `<img src="${url}" alt="${alt}" />`,
+    markdown: credit ? `[![${alt}](${url})](${site})` : `![${alt}](${url})`,
+    html: credit ? `<a href="${site}"><img src="${url}" alt="${alt}" /></a>` : `<img src="${url}" alt="${alt}" />`,
     url,
-    picture: `<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${cardUrl(me.baseUrl, id, darkTheme)}" />\n  <img src="${cardUrl(me.baseUrl, id, lightTheme)}" alt="${alt}" />\n</picture>`,
+    picture: credit ? `<a href="${site}">\n${picture}\n</a>` : picture,
   }[tab];
 
   async function png() {
@@ -565,7 +569,7 @@ export function EditorPage({ id, me }: { id: string; me: Me }) {
           {preview.error ? <div class="banner error">{preview.error}</div> : null}
           {preview.url ? <img src={preview.url} alt="Card preview" style={{ opacity: preview.loading ? 0.6 : 1 }} /> : !preview.error ? <Spinner /> : null}
         </div>
-        <EmbedPanel me={me} id={id} name={config.name} svg={preview.svg} dirty={dirty} />
+        <EmbedPanel me={me} id={id} name={config.name} credit={config.credit} svg={preview.svg} dirty={dirty} />
       </main>
     </div>
   );
