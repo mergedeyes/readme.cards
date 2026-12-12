@@ -21,6 +21,14 @@ export const FONT_STACKS = {
 
 export type FontName = keyof typeof FONT_STACKS;
 
+// The fade-in lives in one <style> element with this id, so a still copy of a
+// card (the PNG download, previews after the first) can leave it out.
+export const ANIMATION_STYLE_ID = 'gs-anim';
+
+export function withoutAnimation(svg: string): string {
+  return svg.replace(new RegExp(`<style id="${ANIMATION_STYLE_ID}">[^<]*</style>`), '');
+}
+
 export const CARD_FIELDS: Field[] = [
   { key: 'name', label: 'Name', kind: 'text', maxLength: 80, default: 'Untitled card', help: 'Only you see this.' },
   { key: 'title', label: 'Card title', kind: 'text', maxLength: 80, default: '', placeholder: 'No title', help: 'Shown at the top of the card.' },
@@ -44,6 +52,7 @@ export const CARD_FIELDS: Field[] = [
   { key: 'gradient', label: 'Background gradient', kind: 'toggle', default: false },
   { key: 'panels', label: 'Panel behind each widget', kind: 'toggle', default: true, help: 'Only on cards with more than one widget.' },
   { key: 'compactNumbers', label: 'Short numbers (1.2k)', kind: 'toggle', default: true },
+  { key: 'animate', label: 'Fade in when shown', kind: 'toggle', default: true, help: 'The widgets appear one after another when the card loads. Readers who turned on reduced motion see the card at once.' },
   { key: 'credit', label: 'Show where the card comes from', kind: 'toggle', default: true, help: 'A small line at the bottom, so others can make their own.' },
 ];
 
@@ -86,6 +95,7 @@ export interface CardConfig {
   gradient: boolean;
   panels: boolean;
   compactNumbers: boolean;
+  animate: boolean;
   credit: boolean;
   colors: Partial<ThemeColors>;
   widgets: WidgetConfig[];

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { withoutAnimation } from '../../shared/card.ts';
 
 let showToast: ((message: string) => void) | null = null;
 
@@ -84,7 +85,8 @@ export function download(name: string, blob: Blob) {
 /** Rasterises an SVG in the browser, at `scale` times its size, as a PNG. */
 export function svgToPng(svg: string, scale = 2): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    // Without the fade-in, as the canvas could catch the card while it is still invisible.
+    const url = URL.createObjectURL(new Blob([withoutAnimation(svg)], { type: 'image/svg+xml' }));
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');

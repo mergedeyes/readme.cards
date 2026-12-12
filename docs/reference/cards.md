@@ -52,6 +52,7 @@ options are in the **Card** section.
 | `gradient` | Background gradient | `true` / `false` | `false` | |
 | `panels` | Panel behind each widget | `true` / `false` | `true` | Only on cards with more than one widget. |
 | `compactNumbers` | Short numbers (1.2k) | `true` / `false` | `true` | |
+| `animate` | Fade in when shown | `true` / `false` | `true` | The title and widgets fade in one after another when the card loads. Readers who turned on reduced motion in their system see the card at once. The editor plays it in the first preview only, and the PNG download leaves it out. |
 | `credit` | Show where the card comes from | `true` / `false` | `true` | A small line at the bottom, so others can make their own. The embed code then also links the card to the site. |
 
 **Columns and widths.** The card is split into `columns` columns of equal width. Widgets fill

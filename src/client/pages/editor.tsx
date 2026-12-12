@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Me, RepoListItem } from '../../shared/api.ts';
 import type { Field } from '../../shared/fields.ts';
-import { CARD_FIELDS, COLOR_FIELDS, MAX_WIDGETS, MIN_TEXT_SIZE, newWidget, WIDGET_COMMON_FIELDS, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
+import { CARD_FIELDS, COLOR_FIELDS, MAX_WIDGETS, MIN_TEXT_SIZE, newWidget, WIDGET_COMMON_FIELDS, withoutAnimation, type CardConfig, type WidgetConfig } from '../../shared/card.ts';
 import { findTheme, THEMES, type ThemeColors } from '../../shared/themes.ts';
 import { WIDGETS, widgetSpec, type WidgetType } from '../../shared/widgets.ts';
 import { api, cardUrl, loadRepos, RequestError } from '../api.ts';
@@ -23,6 +23,9 @@ function usePreview(config: CardConfig | null) {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The fade-in plays in the first preview only; replaying it after every edit
+  // would make the preview flicker.
+  const played = useRef(false);
   const key = config ? JSON.stringify(config) : '';
 
   useEffect(() => {
@@ -47,7 +50,8 @@ function usePreview(config: CardConfig | null) {
 
   useEffect(() => {
     if (!svg) return;
-    const next = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    const next = URL.createObjectURL(new Blob([played.current ? withoutAnimation(svg) : svg], { type: 'image/svg+xml' }));
+    played.current = true;
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [svg]);
