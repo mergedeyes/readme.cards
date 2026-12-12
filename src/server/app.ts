@@ -18,6 +18,7 @@ import {
 import { THEMES } from '../shared/themes.ts';
 import { isWidgetType, widgetSpec } from '../shared/widgets.ts';
 import type { Config } from './config.ts';
+import { noPurge, type CdnPurger } from './cdn.ts';
 import { cardId, randomToken, safeEqual, sha256, type TokenCipher } from './crypto.ts';
 import type { DataLoader, Owner } from './data.ts';
 import type { CardRow, Db, UserRow } from './db.ts';
@@ -37,6 +38,8 @@ export interface AppDeps {
   // The loader used for sample previews; it reads made-up data only.
   sampleLoader: DataLoader;
   sampleApi: GitHubApi;
+  // Clears changed cards from the CDN; none by default.
+  cdn?: CdnPurger;
 }
 
 type Env = { Variables: { user: UserRow | undefined } };
@@ -74,6 +77,7 @@ export function createApp(deps: AppDeps) {
   const origin = new URL(config.baseUrl).origin;
   // Shown in the credit line of every card, e.g. "readme.cards".
   const siteHost = new URL(config.baseUrl).host;
+  const cdn = deps.cdn ?? noPurge;
 
   app.use('*', async (c, next) => {
     await next();
@@ -284,6 +288,7 @@ export function createApp(deps: AppDeps) {
 
   app.delete('/api/me', async (c) => {
     const u = user(c);
+    const cardIds = db.listCards(u.id).map((row) => row.id);
     try {
       await oauth.revoke(cipher.decrypt(u.token));
     } catch (err) {
@@ -293,6 +298,7 @@ export function createApp(deps: AppDeps) {
     }
     db.deleteUser(u.id);
     deps.loader.forgetUser(u.id);
+    cdn.purgeCards(cardIds);
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.body(null, 204);
   });
@@ -327,6 +333,9 @@ export function createApp(deps: AppDeps) {
     const result = sanitizeRepoSettings(body);
     if (result.errors.length) return c.json({ error: 'Invalid settings.', details: result.errors }, 400);
     db.putRepoSettings(user(c).id, repo, result.value);
+    // Hidden languages and "leave out of profile widgets" also change profile
+    // widgets, so every card of the account may look different now.
+    cdn.purgeCards(db.listCards(user(c).id).map((row) => row.id));
     return c.json(result.value);
   });
 
@@ -361,11 +370,13 @@ export function createApp(deps: AppDeps) {
     if (result.errors.length) return c.json({ error: 'The card is not valid.', details: result.errors }, 400);
     const updatedAt = db.updateCard(c.req.param('id'), user(c).id, result.value);
     if (updatedAt === null) return c.json({ error: 'Card not found.' }, 404);
+    cdn.purgeCards([c.req.param('id')]);
     return c.json({ id: c.req.param('id'), config: result.value, updatedAt });
   });
 
   app.delete('/api/cards/:id', (c) => {
     if (!db.deleteCard(c.req.param('id'), user(c).id)) return c.json({ error: 'Card not found.' }, 404);
+    cdn.purgeCards([c.req.param('id')]);
     return c.body(null, 204);
   });
 

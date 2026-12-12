@@ -24,16 +24,19 @@ const config: Config = {
   dataTtlMinutes: 60,
   locMaxRepoMb: 300,
   secureCookies: false,
+  bunnyApiKey: '',
   operator: { name: 'Erika Mustermann', address: 'Musterstraße 1, 12345 Berlin', email: 'hello@stats.test', hosting: '' },
 };
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
 let revoked: string[];
+let purged: string[][];
 
 beforeEach(() => {
   db = openDb(':memory:');
   revoked = [];
+  purged = [];
   const loader = createDataLoader(createCache(db), { dataTtlMinutes: 60, locMaxRepoMb: 300 });
   app = createApp({
     config,
@@ -51,6 +54,7 @@ beforeEach(() => {
     loader,
     sampleLoader: loader,
     sampleApi: createSampleApi(),
+    cdn: { purgeCards: (ids) => void purged.push(ids) },
   });
 });
 
@@ -150,6 +154,23 @@ describe('cards', () => {
 
     assert.equal((await request(`/api/cards/${first.id}`, { method: 'DELETE', cookie })).status, 204);
     assert.equal((await request(`/api/cards/${first.id}`, { cookie })).status, 404);
+  });
+
+  it('clears saved, deleted and affected cards from the CDN', async () => {
+    const cookie = await signIn();
+    const [a, b] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [card(), card()] }) })).json();
+    assert.equal(purged.length, 0, 'new cards are not in the CDN yet');
+    await request(`/api/cards/${a.id}`, { method: 'PUT', cookie, body: JSON.stringify({ ...card(), name: 'Renamed' }) });
+    assert.deepEqual(purged.pop(), [a.id]);
+    await request('/api/repos/sample-dev/aurora-cli/settings', { method: 'PUT', cookie, body: JSON.stringify({ hiddenLanguages: ['Shell'] }) });
+    assert.deepEqual(purged.pop()?.sort(), [a.id, b.id].sort());
+    await request(`/api/cards/${a.id}`, { method: 'DELETE', cookie });
+    assert.deepEqual(purged.pop(), [a.id]);
+    // A refused change clears nothing.
+    await request(`/api/cards/${b.id}`, { method: 'PUT', cookie, body: JSON.stringify({ widgets: 'nope' }) });
+    assert.equal(purged.length, 0);
+    await request('/api/me', { method: 'DELETE', cookie });
+    assert.deepEqual(purged.pop(), [b.id]);
   });
 
   it('rejects invalid cards with details', async () => {

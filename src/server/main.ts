@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { createCache } from './cache.ts';
+import { createBunnyPurger } from './cdn.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import { createTokenCipher } from './crypto.ts';
 import { createDataLoader } from './data.ts';
@@ -36,6 +37,7 @@ const app = createApp({
   loader,
   sampleLoader,
   sampleApi: createSampleApi(),
+  cdn: createBunnyPurger({ apiKey: config.bunnyApiKey, baseUrl: config.baseUrl }),
 });
 
 db.prune();

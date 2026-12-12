@@ -13,6 +13,8 @@ export interface Config {
   dataTtlMinutes: number;
   locMaxRepoMb: number;
   secureCookies: boolean;
+  // A bunny.net API key for clearing saved cards from the CDN. Empty: no clearing.
+  bunnyApiKey: string;
   // Who runs the site, for the imprint and privacy pages. Empty when not set.
   operator: { name: string; address: string; email: string; hosting: string };
 }
@@ -61,6 +63,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataTtlMinutes: integer(env, 'DATA_TTL_MINUTES', 60, 1, 10080),
     locMaxRepoMb: integer(env, 'LOC_MAX_REPO_MB', 300, 1, 10000),
     secureCookies: parsed.protocol === 'https:',
+    bunnyApiKey: env.BUNNY_API_KEY?.trim() ?? '',
     operator: {
       name: env.OPERATOR_NAME?.trim() ?? '',
       address: env.OPERATOR_ADDRESS?.trim() ?? '',

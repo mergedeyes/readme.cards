@@ -55,6 +55,9 @@ names when you add the image, and you only fill in the values.
    app is not named `app`, add `CONTAINER_NAME` with its name too.
 8. **Publish the next release.** The workflow now also updates the app. Open your domain and
    sign in.
+9. **Optional: clear saved cards from the CDN.** Create a bunny.net API key with the permission
+   `PullZone.Purge` and set it as `BUNNY_API_KEY` in the app's environment variables. A saved
+   card then shows up on GitHub as soon as GitHub's image proxy fetches it again.
 
 ## Settings used by the workflow
 

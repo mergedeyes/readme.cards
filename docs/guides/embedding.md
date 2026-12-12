@@ -76,7 +76,11 @@ Where the page is too narrow, the second card moves below the first.
 - Save the card in the editor. The live link only shows saved changes.
 - GitHub loads README images through its own image proxy, which keeps a copy for a while. The
   server tells it to keep cards for 30 minutes (`CARD_CACHE_SECONDS`), so a change can take
-  that long to appear.
+  that long to appear. To clear GitHub's copy at once, right-click the card on GitHub, choose
+  **Copy image address** and run `curl -X PURGE "<that address>"`.
+- If the site runs behind the bunny.net CDN without `BUNNY_API_KEY`, the CDN also keeps the old
+  card until it expires. Clear it in the bunny.net dashboard (**Purge cache**) before clearing
+  GitHub's copy. With `BUNNY_API_KEY` set, saving does this for you.
 - New data from GitHub, such as a new star, appears once the cached data is older than
   `DATA_TTL_MINUTES` (60 minutes by default) and the card is loaded again.
 - A widget that says *Still loading* is waiting for GitHub to compute its numbers, or for the
