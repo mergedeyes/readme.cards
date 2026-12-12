@@ -102,11 +102,6 @@ export function Landing({ me, error }: { me: Me | null; error?: string | null })
           <span class="diff-add">+ ![My GitHub stats](https://your-site.example/c/Ab3dE5fG7hJ.svg)</span>
         </div>
       </section>
-
-      <footer class="footer">
-        <span>README.cards: stats cards from your public GitHub data.</span>
-        <span>Not affiliated with GitHub, Inc.</span>
-      </footer>
     </div>
   );
 }

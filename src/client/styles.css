@@ -647,6 +647,27 @@ input[type='radio'] {
   gap: 12px;
   border-top: 1px solid var(--border);
 }
+.footer-links {
+  display: flex;
+  gap: 16px;
+}
+.footer-links a {
+  color: var(--muted);
+}
+.legal {
+  max-width: 760px;
+  line-height: 1.6;
+}
+.legal h2 {
+  font-size: 17px;
+  margin: 28px 0 8px;
+}
+.legal address {
+  font-style: normal;
+}
+.legal ul {
+  padding-left: 20px;
+}
 
 /* --- Cards dashboard ---------------------------------------------------- */
 

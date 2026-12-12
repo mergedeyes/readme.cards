@@ -4,7 +4,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import type { CardRecord, Me, RepoListItem } from '../shared/api.ts';
+import type { CardRecord, LegalInfo, Me, RepoListItem } from '../shared/api.ts';
 import {
   DEFAULT_REPO_SETTINGS,
   isRepoName,
@@ -66,7 +66,7 @@ const HTML_CSP = [
 // from running even if a value slipped past escaping.
 const SVG_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 
-const APP_ROUTES = /^\/(cards(\/.*)?|repos|account)?$/;
+const APP_ROUTES = /^\/(cards(\/.*)?|repos|account|imprint|privacy|terms)?$/;
 
 export function createApp(deps: AppDeps) {
   const { config, db, cipher, oauth } = deps;
@@ -270,6 +270,9 @@ export function createApp(deps: AppDeps) {
     const me: Me = { id: u.id, login: u.login, name: u.name, avatarUrl: u.avatar_url, tokenValid: u.token_valid === 1, baseUrl: config.baseUrl };
     return c.json(me);
   });
+
+  // Public: the legal pages must be readable without signing in.
+  app.get('/api/legal', (c) => c.json(config.operator satisfies LegalInfo));
 
   app.use('/api/*', async (c, next) => {
     if (c.req.path.startsWith('/api/samples/')) return next();

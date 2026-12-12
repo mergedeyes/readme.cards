@@ -42,7 +42,9 @@ names when you add the image, and you only fill in the values.
    - **Environment variables:** the names are already listed. Fill in `GITHUB_CLIENT_ID`,
      `GITHUB_CLIENT_SECRET` and a new `SECRET_KEY`
      (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`), and check
-     `BASE_URL`. [Configuration](../reference/configuration.md) explains each one.
+     `BASE_URL`. For the imprint and privacy policy, fill in `OPERATOR_NAME`,
+     `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` and `OPERATOR_HOSTING` (bunny.net's company name and
+     address). [Configuration](../reference/configuration.md) explains each one.
 6. **Add your domain** to the app's CDN endpoint, and point the domain's DNS at it. bunny.net
    issues the certificate. In the CDN settings, check that:
    - cookies are passed through, not stripped, or signing in fails;
