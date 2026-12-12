@@ -654,6 +654,148 @@ input[type='radio'] {
 .footer-links a {
   color: var(--muted);
 }
+/* --- Stats page --------------------------------------------------------- */
+
+.stats-section {
+  padding: 28px 0;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 16px;
+}
+.stats-section:first-of-type {
+  border-top: 0;
+  padding-top: 8px;
+}
+.stats-page h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.tile-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+.stat-tile {
+  padding: 18px 20px;
+}
+.stat-value {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.stat-label {
+  margin-top: 4px;
+  color: var(--text);
+}
+.stat-hint {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+.daily-chart,
+.rank-list {
+  padding: 18px 20px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.daily-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.bars {
+  position: relative;
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid var(--border-strong);
+  padding-top: 16px;
+}
+.bars-max {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 11px;
+  color: var(--faint);
+}
+.bar-slot {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.bar-slot.on {
+  background: var(--accent-soft);
+}
+.bar {
+  width: 100%;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+.bars-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -6px;
+}
+.data-table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  width: 100%;
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 3px 8px 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+.rank-list ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.rank-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.rank-track {
+  margin-top: 4px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+.rank-bar {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.stats-card {
+  max-width: 100%;
+  height: auto;
+  justify-self: start;
+}
+.snippet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 14px;
+}
+.snippet-row .snippet {
+  flex: 1;
+  margin: 0;
+}
+
 .legal {
   max-width: 760px;
   line-height: 1.6;

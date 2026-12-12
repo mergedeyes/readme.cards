@@ -20,6 +20,9 @@ export interface RenderOptions {
   now?: number;
   // The site's host name, for the credit line at the bottom; none leaves it out.
   credit?: string;
+  // Draws the widgets with these ids itself, in place of their type's renderer.
+  // Used for cards the site makes, such as its own stats card.
+  custom?: Map<string, (ctx: RenderCtx) => Rendered>;
 }
 
 const HEADING_SIZE = 15;
@@ -116,7 +119,8 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
     const scale = (w.textSize || card.textSize) / 100;
     const ctx: RenderCtx = { theme, width: (boxW - inner * 2) / scale, compact: card.compactNumbers, uid: `gs-${w.id}`, now };
     const heading = widgetHeading(w, opts.names);
-    const body = renderWidget(w, data.get(w.id), ctx);
+    const custom = opts.custom?.get(w.id);
+    const body = custom ? custom(ctx) : renderWidget(w, data.get(w.id), ctx);
     let svg = '';
     let top = 0;
     if (heading) {

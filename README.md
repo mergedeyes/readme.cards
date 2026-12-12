@@ -40,6 +40,7 @@ three numbers, on a server they run themselves.
 - Live SVG links that refresh on their own, with a light and dark pair for GitHub's
   colour modes.
 - Download any card as SVG or PNG.
+- A public stats page (`/stats`) with the site's totals, and the same numbers as a card.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png" />
@@ -47,6 +48,17 @@ three numbers, on a server they run themselves.
 </picture>
 
 *The editor: widgets and options on the left, the live preview on the right.*
+
+## README.cards in numbers
+
+The live totals of [readme.cards](https://readme.cards), drawn by the app itself:
+
+<a href="https://readme.cards/stats">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://readme.cards/stats.svg?theme=github-dark" />
+  <img src="https://readme.cards/stats.svg?theme=github-light" alt="README.cards in numbers: users, cards, widgets and new cards per day" />
+</picture>
+</a>
 
 ## Getting started
 

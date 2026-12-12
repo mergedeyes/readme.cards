@@ -107,6 +107,16 @@ export function openDb(path: string) {
     deleteCache: db.prepare('DELETE FROM cache WHERE key = ?'),
     pruneCache: db.prepare('DELETE FROM cache WHERE keep_until < ?'),
     pruneSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
+    // Site-wide totals for the public stats page. Days are UTC.
+    countAllUsers: db.prepare('SELECT COUNT(*) AS n FROM users'),
+    countAllCards: db.prepare('SELECT COUNT(*) AS n FROM cards'),
+    newUsersPerDay: db.prepare("SELECT date(created_at / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM users WHERE created_at >= ? GROUP BY day"),
+    newCardsPerDay: db.prepare("SELECT date(created_at / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM cards WHERE created_at >= ? GROUP BY day"),
+    allCardConfigs: db.prepare('SELECT config FROM cards'),
+    // users.updated_at changes on every sign-in.
+    activeUsers: db.prepare('SELECT COUNT(*) AS n FROM users WHERE updated_at >= ? OR id IN (SELECT user_id FROM cards WHERE updated_at >= ?)'),
+    openSessions: db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE expires_at > ?'),
+    cardsEditedSince: db.prepare('SELECT COUNT(*) AS n FROM cards WHERE updated_at >= ?'),
   };
 
   return {
@@ -167,6 +177,23 @@ export function openDb(path: string) {
     getCache: (key: string) => stmt.getCache.get(key) as { value: string; fresh_until: number; keep_until: number } | undefined,
     putCache: (key: string, value: string, freshUntil: number, keepUntil: number) => void stmt.putCache.run(key, value, freshUntil, keepUntil),
     deleteCache: (key: string) => void stmt.deleteCache.run(key),
+
+    siteCounts() {
+      return { users: (stmt.countAllUsers.get() as { n: number }).n, cards: (stmt.countAllCards.get() as { n: number }).n };
+    },
+    newPerDay(since: number) {
+      return {
+        users: stmt.newUsersPerDay.all(since) as { day: string; n: number }[],
+        cards: stmt.newCardsPerDay.all(since) as { day: string; n: number }[],
+      };
+    },
+    // Card configs one at a time, so counting widgets does not load every card at once.
+    *cardConfigs(): Generator<string> {
+      for (const row of stmt.allCardConfigs.iterate() as Iterable<{ config: string }>) yield row.config;
+    },
+    activeUsers: (since: number) => (stmt.activeUsers.get(since, since) as { n: number }).n,
+    openSessions: () => (stmt.openSessions.get(now()) as { n: number }).n,
+    cardsEditedSince: (since: number) => (stmt.cardsEditedSince.get(since) as { n: number }).n,
 
     prune() {
       const t = now();
