@@ -18,6 +18,8 @@ export interface RenderOptions {
   themeOverride?: string;
   names: CardNames;
   now?: number;
+  // The site's host name, for the credit line at the bottom; none leaves it out.
+  credit?: string;
 }
 
 const HEADING_SIZE = 15;
@@ -111,6 +113,11 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
   });
   flush();
   if (card.widgets.length) y -= GAP;
+  if (card.credit && opts.credit) {
+    y += 8;
+    parts.push(text(width - pad, y + 10, `Made with ${opts.credit}`, { size: 10, color: theme.muted, anchor: 'end' }));
+    y += 12;
+  }
   const height = Math.ceil(y + pad);
 
   const radius = card.borderRadius;
