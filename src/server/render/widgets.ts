@@ -358,8 +358,8 @@ const topRepos: Renderer<'top-repos'> = ({ repos }, o, ctx) => {
         text(statsX + 20 + measure(stars, 12) + 33, y + 14, forks, { size: 12, color: theme.muted });
       if (o.showDescription) {
         const langW = lang ? 14 + measure(lang.name, 12) : 0;
-        const desc = r.description ? truncate(r.description, width - 24 - langW - 16, 12) : '';
-        line += text(24, y + 33, desc || 'No description', { size: 12, color: theme.muted });
+        // A repository without a description leaves the line empty, like the repo overview does.
+        if (r.description) line += text(24, y + 33, truncate(r.description, width - 24 - langW - 16, 12), { size: 12, color: theme.muted });
         if (lang) {
           line +=
             `<circle cx="${round(width - langW + 4)}" cy="${y + 29}" r="4.5" fill="${esc(lang.color ?? theme.muted)}"/>` +

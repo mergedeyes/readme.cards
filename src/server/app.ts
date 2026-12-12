@@ -72,6 +72,8 @@ export function createApp(deps: AppDeps) {
   const { config, db, cipher, oauth } = deps;
   const app = new Hono<Env>();
   const origin = new URL(config.baseUrl).origin;
+  // Shown in the credit line of every card, e.g. "readme.cards".
+  const siteHost = new URL(config.baseUrl).host;
 
   app.use('*', async (c, next) => {
     await next();
@@ -255,7 +257,7 @@ export function createApp(deps: AppDeps) {
     const owner = ownerFor({ id: 0, login: 'sample-dev', name: 'Sample Developer', avatar_url: '', token: '', token_valid: 1 }, deps.sampleApi);
     owner.repoSettings = () => DEFAULT_REPO_SETTINGS;
     const data = await deps.sampleLoader.loadCard(owner, card, PREVIEW_WAIT_MS);
-    return svgResponse(c, renderCard(card, data, { names: namesFor(owner) }), 'public, max-age=3600');
+    return svgResponse(c, renderCard(card, data, { names: namesFor(owner), credit: siteHost }), 'public, max-age=3600');
   });
 
   // --- Signed-in API -----------------------------------------------------------
@@ -370,7 +372,7 @@ export function createApp(deps: AppDeps) {
     if (result.errors.length) return c.json({ error: 'The card is not valid.', details: result.errors }, 400);
     const owner = ownerFor(user(c));
     const data = await deps.loader.loadCard(owner, result.value, PREVIEW_WAIT_MS);
-    return svgResponse(c, renderCard(result.value, data, { names: namesFor(owner) }), 'no-store');
+    return svgResponse(c, renderCard(result.value, data, { names: namesFor(owner), credit: siteHost }), 'no-store');
   });
 
   app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404));
@@ -386,7 +388,7 @@ export function createApp(deps: AppDeps) {
     const themeOverride = THEMES.some((t) => t.id === themeParam) ? themeParam : undefined;
     const o = ownerFor(owner);
     const data = await deps.loader.loadCard(o, row.config, LIVE_WAIT_MS);
-    const svg = renderCard(row.config, data, { names: namesFor(o), themeOverride });
+    const svg = renderCard(row.config, data, { names: namesFor(o), themeOverride, credit: siteHost });
     // Cards with missing pieces are cached briefly, so the finished card
     // replaces them soon.
     const complete = [...data.values()].every((d) => d.ok);

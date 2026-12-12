@@ -18,6 +18,8 @@ export interface RenderOptions {
   themeOverride?: string;
   names: CardNames;
   now?: number;
+  // The site's host name, for the credit line at the bottom; none leaves it out.
+  credit?: string;
 }
 
 const HEADING_SIZE = 15;
@@ -75,9 +77,11 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
     return `<g class="gs-in"${delay ? ` style="animation-delay:${delay}ms"` : ''}>${svg}</g>`;
   };
   let y = pad;
+  const cardScale = card.textSize / 100;
   if (card.title) {
-    parts.push(appear(text(pad, y + 18, truncate(card.title, width - pad * 2, 20, true), { size: 20, color: theme.title, weight: 700 })));
-    y += 38;
+    const size = 20 * cardScale;
+    parts.push(appear(text(pad, y + 18 * cardScale, truncate(card.title, width - pad * 2, size, true), { size: round(size), color: theme.title, weight: 700 })));
+    y += 38 * cardScale;
   }
 
   if (!card.widgets.length) {
@@ -106,7 +110,11 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
     const span = Math.min(w.span, columns);
     if (used + span > columns) flush();
     const boxW = span * colW + (span - 1) * GAP;
-    const ctx: RenderCtx = { theme, width: boxW - inner * 2, compact: card.compactNumbers, uid: `gs-${w.id}`, now };
+    // A widget is drawn at its normal sizes into a narrower box and then scaled
+    // up (or down), so text, icons and charts keep their proportions and every
+    // renderer lays itself out as usual.
+    const scale = (w.textSize || card.textSize) / 100;
+    const ctx: RenderCtx = { theme, width: (boxW - inner * 2) / scale, compact: card.compactNumbers, uid: `gs-${w.id}`, now };
     const heading = widgetHeading(w, opts.names);
     const body = renderWidget(w, data.get(w.id), ctx);
     let svg = '';
@@ -118,11 +126,17 @@ export function renderCard(card: CardConfig, data: Map<string, WidgetData>, opts
       top = HEADING_HEIGHT;
     }
     svg += `<g transform="translate(0 ${top})">${body.svg}</g>`;
-    row.push({ x: pad + used * (colW + GAP), w: boxW, height: top + body.height + inner * 2, svg });
+    if (scale !== 1) svg = `<g transform="scale(${round(scale)})">${svg}</g>`;
+    row.push({ x: pad + used * (colW + GAP), w: boxW, height: (top + body.height) * scale + inner * 2, svg });
     used += span;
   });
   flush();
   if (card.widgets.length) y -= GAP;
+  if (card.credit && opts.credit) {
+    y += 8;
+    parts.push(appear(text(width - pad, y + 10, `Made with ${opts.credit}`, { size: 10, color: theme.muted, anchor: 'end' })));
+    y += 12;
+  }
   const height = Math.ceil(y + pad);
 
   const radius = card.borderRadius;
