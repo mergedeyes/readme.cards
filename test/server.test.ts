@@ -94,6 +94,19 @@ describe('data loader', () => {
     assert.match(!result.ok ? result.message : '', /sign in again/);
   });
 
+  it('marks the token invalid when GitHub rejects it while older data is cached', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    let now = 0;
+    const l = createDataLoader(createCache(openDb(':memory:'), () => now), { dataTtlMinutes: 60, locMaxRepoMb: 1 });
+    assert.ok((await l.loadWidget(owner(createSampleApi()), newWidget('profile-stats'))).ok);
+    now = 2 * 60 * 60 * 1000;
+    let marked = false;
+    const api = { ...createSampleApi(), profile: () => Promise.reject(new GitHubError('Bad credentials', 401, 'auth')) };
+    const result = await l.loadWidget(owner(api, { onAuthFailure: () => (marked = true) }), newWidget('profile-stats'));
+    assert.ok(result.ok, 'the card still shows the older data');
+    assert.ok(marked);
+  });
+
   it('never shows raw GitHub error messages on a card', async () => {
     const api = { ...createSampleApi(), repo: () => Promise.reject(new GitHubError('internal detail xyz', 500, 'other')) };
     const result = await loader().loadWidget(owner(api), newWidget('repo-overview', 'a/b'));

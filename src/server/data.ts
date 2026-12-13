@@ -1,5 +1,5 @@
 import { sha256 } from './crypto.ts';
-import type { Cache } from './cache.ts';
+import type { Cache, CacheOptions } from './cache.ts';
 import type { CardConfig, RepoSettings, WidgetConfig } from '../shared/card.ts';
 import type { WidgetType } from '../shared/widgets.ts';
 import type { GitHubApi } from './github/api.ts';
@@ -102,15 +102,26 @@ export function avatarUrl(url: string, size: number): string | null {
 export function createDataLoader(cache: Cache, opts: DataOptions) {
   const ttl = opts.dataTtlMinutes * MINUTE;
 
-  const profile = (o: Owner) => cache.get(`profile:${o.userId}`, { freshMs: ttl }, () => o.api.profile());
-  const repos = (o: Owner) => cache.get(`repos:${o.userId}`, { freshMs: ttl }, () => o.api.repos());
-  const repo = (o: Owner, name: string) => cache.get(`repo:${name.toLowerCase()}`, { freshMs: ttl }, () => o.api.repo(name));
+  // A refused token is reported from every load, not only when a widget fails:
+  // while older data is cached the widget shows that instead of failing, and
+  // the owner would never be asked to sign in again.
+  const cached = <T>(o: Owner, key: string, cacheOpts: CacheOptions, load: () => Promise<T>) =>
+    cache.get(key, cacheOpts, () =>
+      load().catch((err: unknown) => {
+        if (err instanceof GitHubError && err.kind === 'auth') o.onAuthFailure();
+        throw err;
+      }),
+    );
+
+  const profile = (o: Owner) => cached(o, `profile:${o.userId}`, { freshMs: ttl }, () => o.api.profile());
+  const repos = (o: Owner) => cached(o, `repos:${o.userId}`, { freshMs: ttl }, () => o.api.repos());
+  const repo = (o: Owner, name: string) => cached(o, `repo:${name.toLowerCase()}`, { freshMs: ttl }, () => o.api.repo(name));
 
   async function image(o: Owner, url: string, size: number): Promise<string | null> {
     const sized = avatarUrl(url, size);
     if (!sized) return null;
     try {
-      return await cache.get(`img:${sized}`, { freshMs: 7 * DAY }, () => o.api.image(sized));
+      return await cached(o, `img:${sized}`, { freshMs: 7 * DAY }, () => o.api.image(sized));
     } catch {
       // A missing avatar is not worth failing the widget for; it falls back to initials.
       return null;
@@ -138,7 +149,7 @@ export function createDataLoader(cache: Cache, opts: DataOptions) {
     },
     async streak(o) {
       const p = await profile(o);
-      const days = await cache.get(`history:${o.userId}`, { freshMs: ttl }, () => o.api.contributionHistory(p.createdAt));
+      const days = await cached(o, `history:${o.userId}`, { freshMs: ttl }, () => o.api.contributionHistory(p.createdAt));
       return { days };
     },
     async heatmap(o) {
@@ -192,33 +203,33 @@ export function createDataLoader(cache: Cache, opts: DataOptions) {
       // The count only changes with a new commit or new settings, so it is keyed
       // by both and kept for a long time.
       const key = `loc:${r.fullName.toLowerCase()}:${sha256(JSON.stringify(locOpts)).slice(0, 16)}`;
-      const loc = await cache.get(key, { freshMs: 30 * DAY, keepMs: 60 * DAY }, () =>
+      const loc = await cached(o, key, { freshMs: 30 * DAY, keepMs: 60 * DAY }, () =>
         withLocSlot(() => o.api.loc(r.fullName, locOpts, opts.locMaxRepoMb * 1024 * 1024)),
       );
       return { loc };
     },
     async 'repo-contributors'(o, w) {
-      const all = await cache.get(`contributors:${w.repo!.toLowerCase()}`, { freshMs: ttl }, () => o.api.contributors(w.repo!));
+      const all = await cached(o, `contributors:${w.repo!.toLowerCase()}`, { freshMs: ttl }, () => o.api.contributors(w.repo!));
       const shown = all.filter((c) => !(w.options.excludeBots && c.isBot)).slice(0, w.options.max as number);
       const contributors = await Promise.all(shown.map(async (c) => ({ ...c, avatar: await image(o, c.avatarUrl, 80) })));
       return { contributors };
     },
     async 'repo-commits'(o, w) {
-      const weeks = await cache.get(`commits:${w.repo!.toLowerCase()}`, { freshMs: ttl * 3 }, () => retryPending(() => o.api.commitActivity(w.repo!)));
+      const weeks = await cached(o, `commits:${w.repo!.toLowerCase()}`, { freshMs: ttl * 3 }, () => retryPending(() => o.api.commitActivity(w.repo!)));
       return { weeks };
     },
     async 'repo-code-frequency'(o, w) {
-      const weeks = await cache.get(`codefreq:${w.repo!.toLowerCase()}`, { freshMs: ttl * 3 }, () => retryPending(() => o.api.codeFrequency(w.repo!)));
+      const weeks = await cached(o, `codefreq:${w.repo!.toLowerCase()}`, { freshMs: ttl * 3 }, () => retryPending(() => o.api.codeFrequency(w.repo!)));
       return { weeks };
     },
     async 'repo-stars'(o, w) {
       const r = await repo(o, w.repo!);
-      const points = await cache.get(`stars:${r.fullName.toLowerCase()}`, { freshMs: Math.max(ttl, 12 * 60 * MINUTE) }, () => o.api.starHistory(r.fullName, r.stars));
+      const points = await cached(o, `stars:${r.fullName.toLowerCase()}`, { freshMs: Math.max(ttl, 12 * 60 * MINUTE) }, () => o.api.starHistory(r.fullName, r.stars));
       return { points, total: r.stars };
     },
     async 'repo-actions'(o, w) {
       const runs = w.options.runs as number;
-      const summary = await cache.get(`actions:${w.repo!.toLowerCase()}:${runs}`, { freshMs: Math.min(ttl, 15 * MINUTE) }, () => o.api.actions(w.repo!, runs));
+      const summary = await cached(o, `actions:${w.repo!.toLowerCase()}:${runs}`, { freshMs: Math.min(ttl, 15 * MINUTE) }, () => o.api.actions(w.repo!, runs));
       const workflows = summary.workflows.filter((wf) => w.options.includeDynamic || !wf.dynamic).slice(0, w.options.maxWorkflows as number);
       return { workflows };
     },
