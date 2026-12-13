@@ -14,7 +14,7 @@ variable.
 | `BASE_URL` | The public address of the site, with `http://` or `https://` and without a trailing slash. GitHub sends people back to `BASE_URL/auth/callback` after sign-in, card links start with it, and requests that change data must come from it. With `https://`, cookies are only sent over HTTPS. | `https://stats.example.com` |
 | `GITHUB_CLIENT_ID` | The Client ID of your GitHub OAuth App. | |
 | `GITHUB_CLIENT_SECRET` | A client secret of your GitHub OAuth App. | |
-| `SECRET_KEY` | At least 32 characters. Encrypts the stored GitHub tokens. If you change it, the stored tokens can't be read any more: cards keep showing their last data, and everyone has to sign in again to refresh them. | Output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `SECRET_KEY` | At least 32 characters. Encrypts the stored GitHub tokens. If you change it, the stored tokens can't be read any more, and everyone is asked to sign in again. Until they do, cards keep showing their last data, or keep updating if [backup access](#backup-access) is set up. | Output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 
 ## Optional
 
@@ -28,6 +28,18 @@ variable.
 | `DATA_TTL_MINUTES` | `60` | 1–10080 | How long data fetched from GitHub counts as fresh. Older data is fetched again before a card shows it; it is only shown when GitHub fails or takes more than a few seconds. Commits per week and code frequency stay fresh three times as long; GitHub Actions at most 15 minutes; star history at least 12 hours. |
 | `BUNNY_API_KEY` | (empty) | a bunny.net API key | Clears a card from the bunny.net CDN when it is saved or deleted, when repo settings change (all your cards) and when an account is deleted. A scoped key needs the permission `PullZone.Purge`. Without a key, the CDN's copy expires after `CARD_CACHE_SECONDS`. GitHub's image proxy keeps its own copy for that long either way. |
 | `LOC_MAX_REPO_MB` | `300` | 1–10000 | The largest repository, in megabytes, whose lines of code are counted. Larger repositories show a message instead. |
+
+## Backup access
+
+A GitHub App that belongs to the site. When GitHub refuses someone's token, the site reads their
+public data with the app instead, so their cards keep updating without a new sign-in. Set both
+variables or neither; [Keep cards updating with a GitHub App](../guides/github-app.md) shows how
+to create the app.
+
+| Variable | Default | Description | Example |
+| --- | --- | --- | --- |
+| `GITHUB_APP_ID` | (empty) | The App ID of the site's GitHub App, shown on the app's settings page. | `123456` |
+| `GITHUB_APP_PRIVATE_KEY` | (empty) | A private key of that app: the `.pem` file GitHub gives you, either as it is, with its line breaks written as `\n`, or encoded as base64 on one line. The server checks it at start. | Output of `base64 -w0 your-app.private-key.pem` |
 
 ## Legal pages
 

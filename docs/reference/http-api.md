@@ -72,13 +72,17 @@ Ends the session and deletes the cookie. Answers `204`. Your cards keep working.
 
 The operator details from the `OPERATOR_*` settings (see
 [Configuration](configuration.md#legal-pages)). A field that is not set is an empty string.
+`backupAccess` is `true` if the site has its own GitHub App (see
+[Configuration](configuration.md#backup-access)); the privacy policy then says that cards keep
+updating with it.
 
 ```json
 {
   "name": "Erika Mustermann",
   "address": "Musterstraße 1, 12345 Berlin, Germany",
   "email": "hello@example.com",
-  "hosting": ""
+  "hosting": "",
+  "backupAccess": false
 }
 ```
 
@@ -127,6 +131,7 @@ Answers `null` when nobody is signed in, or:
   "name": "The Octocat",
   "avatarUrl": "https://avatars.githubusercontent.com/u/583231?v=4",
   "tokenValid": true,
+  "backupAccess": false,
   "baseUrl": "https://stats.example.com"
 }
 ```
@@ -134,7 +139,8 @@ Answers `null` when nobody is signed in, or:
 | Field | Description |
 | --- | --- |
 | `id`, `login`, `name`, `avatarUrl` | Your GitHub account. `name` is `null` if you have not set one. |
-| `tokenValid` | `false` once GitHub no longer accepts the stored token. Cards then show their last data until you sign in again. |
+| `tokenValid` | `false` once GitHub no longer accepts the stored token. Until you sign in again, cards then show their last data, or keep updating if `backupAccess` is `true`. |
+| `backupAccess` | `true` if the site has its own GitHub App to read public data with when GitHub refuses a token (see [Configuration](configuration.md#backup-access)). |
 | `baseUrl` | The site's `BASE_URL`, for building card links. |
 
 ## Account

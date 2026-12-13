@@ -44,7 +44,11 @@ export function CardsPage({ me, highlight }: { me: Me; highlight: string[] }) {
     <div class="page">
       {!me.tokenValid ? (
         <div class="banner">
-          <span>GitHub no longer accepts your sign-in, so your cards show their last saved data. Sign in again to refresh them.</span>
+          <span>
+            {me.backupAccess
+              ? "GitHub no longer accepts your sign-in. Your cards keep updating with the site's own GitHub access, which also reads only public data. Sign in again to use your own access."
+              : 'GitHub no longer accepts your sign-in, so your cards show their last saved data. Sign in again to refresh them.'}
+          </span>
           <a class="btn small" href="/auth/login">
             Sign in again
           </a>

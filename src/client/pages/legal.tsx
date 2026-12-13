@@ -9,7 +9,8 @@ import { Link } from '../router.tsx';
 // who runs the site comes from the server (OPERATOR_* settings), so the
 // operator's address never has to be in the code.
 
-const UPDATED = '12 December 2026';
+const PRIVACY_UPDATED = '13 December 2026';
+const TERMS_UPDATED = '12 December 2026';
 
 let cached: Promise<LegalInfo> | null = null;
 
@@ -95,7 +96,7 @@ export function PrivacyPage() {
     <LegalPage title="Privacy policy">
       {(info) => (
         <>
-          <p class="muted">Last updated: {UPDATED}</p>
+          <p class="muted">Last updated: {PRIVACY_UPDATED}</p>
           <p>
             This page explains which personal data README.cards processes, why, and for how long. In short: only what is needed to sign you in and draw your cards,
             no tracking, no analytics and no advertising.
@@ -125,6 +126,13 @@ export function PrivacyPage() {
             <li>the cards you make and the settings you choose for your repositories;</li>
             <li>a copy of public data fetched from GitHub for your cards (profile, repositories, contributions, languages, lines of code), refreshed regularly.</li>
           </ul>
+          {info.backupAccess ? (
+            <p>
+              If GitHub stops accepting your token, README.cards keeps refreshing that copy with its own GitHub access, which also reads only public data. This goes on
+              until you delete your cards or your account, even if you remove README.cards in your GitHub settings. To stop it, delete your account on the{' '}
+              <Link href="/account">Account</Link> page.
+            </p>
+          ) : null}
           <p>
             Legal basis: Art. 6 (1) (b) GDPR, because this is needed to provide the service you sign up for. GitHub is based in the USA and certified under the EU-US Data
             Privacy Framework (Art. 45 GDPR). GitHub's own privacy statement applies to your GitHub account.
@@ -174,7 +182,7 @@ export function TermsPage() {
     <LegalPage title="Terms of service">
       {(info) => (
         <>
-          <p class="muted">Last updated: {UPDATED}</p>
+          <p class="muted">Last updated: {TERMS_UPDATED}</p>
 
           <h2>1. The service</h2>
           <p>

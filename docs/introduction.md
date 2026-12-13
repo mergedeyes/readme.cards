@@ -30,6 +30,11 @@ When you sign in, GitHub gives the app a token that has **no scopes**. A scope i
 an app asks for, such as reading private code. Without scopes, the token can only read what
 anyone can see on GitHub. The app uses this token for all requests about your account.
 
+If GitHub stops accepting the token, the site asks you to sign in again. A site that has its own
+GitHub App (see [Keep cards updating with a GitHub App](guides/github-app.md)) reads the same
+public data with that app until you do, so your cards keep updating. Without one, your cards
+show their last data until you sign in again.
+
 - Profile details, contribution counts and repository facts come from the GitHub API.
 - **Lines of code** are counted by downloading the source of the default branch as an archive
   and counting lines per language. Dependency folders, build output, lock files, minified

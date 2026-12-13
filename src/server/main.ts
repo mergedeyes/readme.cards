@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { createCache } from './cache.ts';
@@ -7,6 +8,7 @@ import { createTokenCipher } from './crypto.ts';
 import { createDataLoader } from './data.ts';
 import { openDb } from './db.ts';
 import { createGitHubApi } from './github/api.ts';
+import { createAppTokens } from './github/app-auth.ts';
 import { createSampleApi } from './github/sample.ts';
 import { createOAuthClient } from './oauth.ts';
 
@@ -28,12 +30,23 @@ const loader = createDataLoader(createCache(db), options);
 // mistaken for a real account's.
 const sampleLoader = createDataLoader(createCache(openDb(':memory:')), options);
 
+const appTokens = config.githubApp ? createAppTokens(config.githubApp.id, createPrivateKey(config.githubApp.privateKey)) : null;
+if (appTokens) {
+  // Getting a token once at start-up shows in the log whether the backup works,
+  // instead of only when an owner's token is first refused.
+  appTokens.token().then(
+    () => console.log('GitHub App backup access is ready.'),
+    (err: unknown) => console.error(`GitHub App backup access does not work: ${err instanceof Error ? err.message : String(err)}`),
+  );
+}
+
 const app = createApp({
   config,
   db,
   cipher: createTokenCipher(config.secretKey),
   oauth: createOAuthClient(config),
   apiFor: (token) => createGitHubApi(token),
+  appApiFor: appTokens ? (userId) => createGitHubApi(() => appTokens.token(), fetch, { userId }) : undefined,
   loader,
   sampleLoader,
   sampleApi: createSampleApi(),

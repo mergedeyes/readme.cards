@@ -32,13 +32,20 @@ export interface GitHubHttp {
 const API = 'https://api.github.com';
 const TIMEOUT_MS = 15_000;
 
-export function createHttp(token: string | null, fetchImpl: typeof fetch = fetch): GitHubHttp {
-  const headers = (accept = 'application/vnd.github+json'): Record<string, string> => ({
-    accept,
-    'user-agent': 'readme-cards',
-    'x-github-api-version': '2022-11-28',
-    ...(token ? { authorization: `Bearer ${token}` } : {}),
-  });
+// A fixed token, or a function for tokens that expire and are renewed, such as
+// those of the site's GitHub App.
+export type TokenSource = string | (() => Promise<string>);
+
+export function createHttp(token: TokenSource | null, fetchImpl: typeof fetch = fetch): GitHubHttp {
+  const headers = async (accept = 'application/vnd.github+json'): Promise<Record<string, string>> => {
+    const value = typeof token === 'function' ? await token() : token;
+    return {
+      accept,
+      'user-agent': 'readme-cards',
+      'x-github-api-version': '2022-11-28',
+      ...(value ? { authorization: `Bearer ${value}` } : {}),
+    };
+  };
 
   async function fail(res: Response): Promise<never> {
     let message = `GitHub answered ${res.status}`;
@@ -60,7 +67,7 @@ export function createHttp(token: string | null, fetchImpl: typeof fetch = fetch
   return {
     async rest<T>(path: string, opts: { accept?: string } = {}) {
       const res = await fetchImpl(path.startsWith('https://') ? path : API + path, {
-        headers: headers(opts.accept),
+        headers: await headers(opts.accept),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) return fail(res);
@@ -73,7 +80,7 @@ export function createHttp(token: string | null, fetchImpl: typeof fetch = fetch
     async graphql<T>(query: string, variables: Record<string, unknown>) {
       const res = await fetchImpl(`${API}/graphql`, {
         method: 'POST',
-        headers: { ...headers('application/json'), 'content-type': 'application/json' },
+        headers: { ...(await headers('application/json')), 'content-type': 'application/json' },
         body: JSON.stringify({ query, variables }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -89,7 +96,7 @@ export function createHttp(token: string | null, fetchImpl: typeof fetch = fetch
     },
 
     async download(path: string, signal: AbortSignal) {
-      const res = await fetchImpl(API + path, { headers: headers(), signal, redirect: 'follow' });
+      const res = await fetchImpl(API + path, { headers: await headers(), signal, redirect: 'follow' });
       if (!res.ok) return fail(res);
       return res;
     },

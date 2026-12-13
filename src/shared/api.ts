@@ -7,9 +7,11 @@ export interface Me {
   login: string;
   name: string | null;
   avatarUrl: string;
-  // False once GitHub has rejected the stored token; cards then show cached data
-  // until the owner signs in again.
+  // False once GitHub has rejected the stored token. Cards then keep updating
+  // through the site's GitHub App when it has one (backupAccess), otherwise they
+  // show cached data until the owner signs in again.
   tokenValid: boolean;
+  backupAccess: boolean;
   // The site's public address (BASE_URL), for the card links shown in the editor.
   baseUrl: string;
 }
@@ -21,6 +23,9 @@ export interface LegalInfo {
   address: string;
   email: string;
   hosting: string;
+  // Whether the site has its own GitHub App to read public data with when
+  // GitHub refuses an owner's token; the privacy page says so.
+  backupAccess: boolean;
 }
 
 // Site-wide totals for the public stats page. Only counts, never anything about

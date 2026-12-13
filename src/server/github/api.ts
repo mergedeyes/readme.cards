@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
-import { createHttp, GitHubError, type GitHubHttp } from './http.ts';
+import { createHttp, GitHubError, type GitHubHttp, type TokenSource } from './http.ts';
 import { countTarball, type LocOptions } from './loc.ts';
 import type {
   ActionsSummary,
@@ -17,8 +17,9 @@ import type {
   WorkflowSummary,
 } from './types.ts';
 
-// Everything the cards need from GitHub, read with one user's token. The
-// interface lets tests and the sample cards swap in fixed data.
+// Everything the cards need from GitHub, read with one user's token or with a
+// token of the site's GitHub App. The interface lets tests and the sample cards
+// swap in fixed data.
 export interface GitHubApi {
   viewer(): Promise<{ id: number; login: string; name: string | null; avatarUrl: string }>;
   profile(): Promise<Profile>;
@@ -63,23 +64,49 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
-export function createGitHubApi(token: string, fetchImpl: typeof fetch = fetch): GitHubApi {
+export interface AccountOptions {
+  // Reads this account instead of the token's own. Needed for tokens of the
+  // site's GitHub App, which belong to no person.
+  userId?: number;
+}
+
+export function createGitHubApi(token: TokenSource, fetchImpl: typeof fetch = fetch, opts: AccountOptions = {}): GitHubApi {
   const http: GitHubHttp = createHttp(token, fetchImpl);
   const repoPath = (fullName: string) => `/repos/${fullName.split('/').map(encodeURIComponent).join('/')}`;
 
+  // The account the profile queries read, under the alias "account". Another
+  // account is found by its current login, looked up from the id: a stored
+  // login may be out of date, and after a rename someone else could take it.
+  let currentLogin: Promise<string> | undefined;
+  async function account(): Promise<{ params: string[]; root: string; vars: Record<string, unknown> }> {
+    if (opts.userId === undefined) return { params: [], root: 'viewer', vars: {} };
+    // A failed lookup is not kept, so the next call tries again.
+    currentLogin ??= http.rest<{ login: string }>(`/user/${opts.userId}`).then(
+      (res) => res.data.login,
+      (err: unknown) => {
+        currentLogin = undefined;
+        throw err;
+      },
+    );
+    return { params: ['$login: String!'], root: 'user(login: $login)', vars: { login: await currentLogin } };
+  }
+  const declare = (params: string[]) => (params.length ? `(${params.join(', ')})` : '');
+
   return {
     async viewer() {
-      const data = await http.graphql<{ viewer: { databaseId: number; login: string; name: string | null; avatarUrl: string } }>(
-        'query { viewer { databaseId login name avatarUrl } }',
-        {},
+      const a = await account();
+      const data = await http.graphql<{ account: { databaseId: number; login: string; name: string | null; avatarUrl: string } }>(
+        `query${declare(a.params)} { account: ${a.root} { databaseId login name avatarUrl } }`,
+        a.vars,
       );
-      return { id: data.viewer.databaseId, login: data.viewer.login, name: data.viewer.name, avatarUrl: data.viewer.avatarUrl };
+      return { id: data.account.databaseId, login: data.account.login, name: data.account.name, avatarUrl: data.account.avatarUrl };
     },
 
     async profile() {
-      const data = await http.graphql<{ viewer: any }>(
-        `query {
-          viewer {
+      const a = await account();
+      const data = await http.graphql<{ account: any }>(
+        `query${declare(a.params)} {
+          account: ${a.root} {
             databaseId login name bio location company websiteUrl avatarUrl createdAt
             followers { totalCount } following { totalCount }
             repositories(ownerAffiliations: OWNER, privacy: PUBLIC) { totalCount }
@@ -92,9 +119,9 @@ export function createGitHubApi(token: string, fetchImpl: typeof fetch = fetch):
             }
           }
         }`,
-        {},
+        a.vars,
       );
-      const v = data.viewer;
+      const v = data.account;
       const c = v.contributionsCollection;
       return {
         id: v.databaseId,
@@ -134,25 +161,27 @@ export function createGitHubApi(token: string, fetchImpl: typeof fetch = fetch):
         const to = year === now.getUTCFullYear() ? now.toISOString() : `${year}-12-31T23:59:59Z`;
         parts.push(`y${year}: contributionsCollection(from: "${from}", to: "${to}") { contributionCalendar { ${CONTRIBUTION_DAYS} } }`);
       }
-      const data = await http.graphql<{ viewer: Record<string, { contributionCalendar: { weeks: any[] } }> }>(
-        `query { viewer { ${parts.join('\n')} } }`,
-        {},
+      const a = await account();
+      const data = await http.graphql<{ account: Record<string, { contributionCalendar: { weeks: any[] } }> }>(
+        `query${declare(a.params)} { account: ${a.root} { ${parts.join('\n')} } }`,
+        a.vars,
       );
       const byDate = new Map<string, number>();
-      for (const year of Object.values(data.viewer)) {
+      for (const year of Object.values(data.account)) {
         for (const day of calendarDays(year.contributionCalendar.weeks)) byDate.set(day.date, day.count);
       }
       return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, count }));
     },
 
     async repos() {
+      const a = await account();
       const out: RepoSummary[] = [];
       let cursor: string | null = null;
       // At most 1000 repos; more would make the repo list unusable anyway.
       for (let page = 0; page < 10; page++) {
-        const data: { viewer: { login: string; repositories: any } } = await http.graphql(
-          `query($cursor: String) {
-            viewer {
+        const data: { account: { login: string; repositories: any } } = await http.graphql(
+          `query${declare(['$cursor: String', ...a.params])} {
+            account: ${a.root} {
               login
               repositories(first: 100, after: $cursor, privacy: PUBLIC,
                 ownerAffiliations: [OWNER, ORGANIZATION_MEMBER, COLLABORATOR],
@@ -167,9 +196,9 @@ export function createGitHubApi(token: string, fetchImpl: typeof fetch = fetch):
               }
             }
           }`,
-          { cursor },
+          { cursor, ...a.vars },
         );
-        const { login, repositories } = data.viewer;
+        const { login, repositories } = data.account;
         for (const r of repositories.nodes) {
           out.push({
             fullName: r.nameWithOwner,
@@ -361,4 +390,38 @@ export function createGitHubApi(token: string, fetchImpl: typeof fetch = fetch):
       return `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
     },
   };
+}
+
+// Every method of GitHubApi; the type makes a newly added method fail to compile
+// here until it is listed.
+const API_METHODS: Record<keyof GitHubApi, true> = {
+  viewer: true,
+  profile: true,
+  contributionHistory: true,
+  repos: true,
+  repo: true,
+  contributors: true,
+  commitActivity: true,
+  codeFrequency: true,
+  starHistory: true,
+  actions: true,
+  loc: true,
+  image: true,
+};
+
+type AnyMethod = (...args: unknown[]) => Promise<unknown>;
+
+// Reads with `primary`. When GitHub refuses its token, `onRefused` is told and
+// the same call is made with `backup`, so the caller gets its data either way.
+export function withFallback(primary: GitHubApi, backup: GitHubApi, onRefused: () => void): GitHubApi {
+  const api: Partial<Record<keyof GitHubApi, AnyMethod>> = {};
+  for (const name of Object.keys(API_METHODS) as (keyof GitHubApi)[]) {
+    api[name] = (...args) =>
+      (primary[name] as AnyMethod).apply(primary, args).catch((err: unknown) => {
+        if (!(err instanceof GitHubError && err.kind === 'auth')) throw err;
+        onRefused();
+        return (backup[name] as AnyMethod).apply(backup, args);
+      });
+  }
+  return api as unknown as GitHubApi;
 }
