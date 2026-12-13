@@ -24,7 +24,7 @@ import { createSiteStats } from './stats.ts';
 import { cardId, randomToken, safeEqual, sha256, type TokenCipher } from './crypto.ts';
 import type { DataLoader, Owner } from './data.ts';
 import type { CardRow, Db, UserRow } from './db.ts';
-import type { GitHubApi } from './github/api.ts';
+import { withFallback, type GitHubApi } from './github/api.ts';
 import { GitHubError } from './github/http.ts';
 import { SAMPLE_REPO } from './github/sample.ts';
 import type { OAuthClient } from './oauth.ts';
@@ -36,6 +36,9 @@ export interface AppDeps {
   cipher: TokenCipher;
   oauth: OAuthClient;
   apiFor(token: string): GitHubApi;
+  // Reads an owner's public data with the site's GitHub App instead of their
+  // token. Absent when no app is set up.
+  appApiFor?(userId: number): GitHubApi;
   loader: DataLoader;
   // The loader used for sample previews; it reads made-up data only.
   sampleLoader: DataLoader;
@@ -120,8 +123,9 @@ export function createApp(deps: AppDeps) {
     setCookie(c, SESSION_COOKIE, value, { httpOnly: true, secure: config.secureCookies, sameSite: 'Lax', path: '/', maxAge });
 
   // A stored token that no longer decrypts, because SECRET_KEY was changed, is
-  // handled like one GitHub revoked: cached data is still shown, nothing new is
-  // fetched, and the owner is asked to sign in again.
+  // handled like one GitHub refused: the owner is asked to sign in again, and
+  // until then the site's GitHub App reads their data, or without an app,
+  // cached data is shown and nothing new is fetched.
   const locked = () => Promise.reject(new GitHubError('The stored GitHub token cannot be decrypted.', 401, 'auth'));
   const lockedApi: GitHubApi = {
     viewer: locked,
@@ -139,14 +143,18 @@ export function createApp(deps: AppDeps) {
   };
 
   function apiForUser(user: UserRow): GitHubApi {
+    const backup = deps.appApiFor?.(user.id);
     let token: string;
     try {
       token = cipher.decrypt(user.token);
     } catch {
       if (user.token_valid === 1) db.markTokenInvalid(user.id);
-      return lockedApi;
+      return backup ?? lockedApi;
     }
-    return deps.apiFor(token);
+    if (!backup) return deps.apiFor(token);
+    // A token GitHub has refused once is not tried again until the owner signs in.
+    if (user.token_valid === 0) return backup;
+    return withFallback(deps.apiFor(token), backup, () => db.markTokenInvalid(user.id));
   }
 
   function ownerFor(user: UserRow, api?: GitHubApi): Owner {
@@ -274,12 +282,20 @@ export function createApp(deps: AppDeps) {
   app.get('/api/me', (c) => {
     const u = c.get('user');
     if (!u) return c.json(null);
-    const me: Me = { id: u.id, login: u.login, name: u.name, avatarUrl: u.avatar_url, tokenValid: u.token_valid === 1, baseUrl: config.baseUrl };
+    const me: Me = {
+      id: u.id,
+      login: u.login,
+      name: u.name,
+      avatarUrl: u.avatar_url,
+      tokenValid: u.token_valid === 1,
+      backupAccess: Boolean(deps.appApiFor),
+      baseUrl: config.baseUrl,
+    };
     return c.json(me);
   });
 
   // Public: the legal pages must be readable without signing in.
-  app.get('/api/legal', (c) => c.json(config.operator satisfies LegalInfo));
+  app.get('/api/legal', (c) => c.json({ ...config.operator, backupAccess: Boolean(deps.appApiFor) } satisfies LegalInfo));
   // Public totals for the stats page; only counts, never single accounts.
   app.get('/api/stats', (c) => c.json(siteStats() satisfies SiteStats));
 

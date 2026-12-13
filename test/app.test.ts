@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { newCard, newWidget } from '../src/shared/card.ts';
-import { createApp } from '../src/server/app.ts';
+import { createApp, type AppDeps } from '../src/server/app.ts';
 import { createCache } from '../src/server/cache.ts';
 import type { Config } from '../src/server/config.ts';
 import { createTokenCipher, sha256 } from '../src/server/crypto.ts';
 import { createDataLoader } from '../src/server/data.ts';
 import { openDb, type Db } from '../src/server/db.ts';
+import type { GitHubApi } from '../src/server/github/api.ts';
+import { GitHubError } from '../src/server/github/http.ts';
 import { createSampleApi } from '../src/server/github/sample.ts';
 import { assertWellFormedSvg } from './helpers.ts';
 
@@ -25,6 +27,7 @@ const config: Config = {
   locMaxRepoMb: 300,
   secureCookies: false,
   bunnyApiKey: '',
+  githubApp: null,
   operator: { name: 'Erika Mustermann', address: 'Musterstraße 1, 12345 Berlin', email: 'hello@stats.test', hosting: '' },
 };
 
@@ -33,10 +36,7 @@ let app: ReturnType<typeof createApp>;
 let revoked: string[];
 let purged: string[][];
 
-beforeEach(() => {
-  db = openDb(':memory:');
-  revoked = [];
-  purged = [];
+function buildApp(extra: Partial<AppDeps> = {}) {
   const loader = createDataLoader(createCache(db), { dataTtlMinutes: 60, locMaxRepoMb: 300 });
   app = createApp({
     config,
@@ -55,7 +55,15 @@ beforeEach(() => {
     sampleLoader: loader,
     sampleApi: createSampleApi(),
     cdn: { purgeCards: (ids) => void purged.push(ids) },
+    ...extra,
   });
+}
+
+beforeEach(() => {
+  db = openDb(':memory:');
+  revoked = [];
+  purged = [];
+  buildApp();
 });
 
 function request(path: string, init: RequestInit & { cookie?: string } = {}) {
@@ -266,6 +274,64 @@ describe('repos and account', () => {
     assert.equal((await (await request('/api/me', { cookie })).json()).tokenValid, false);
   });
 
+  it('keeps cards updating with the site\'s GitHub App when GitHub refuses the token', async () => {
+    let refuse = false;
+    let tokenCalls = 0;
+    let backupCalls = 0;
+    // Every call with the owner's token fails once `refuse` is set, as after GitHub stops accepting it.
+    const ownerApi = new Proxy(createSampleApi(), {
+      get: (target, name: keyof GitHubApi) => (...args: unknown[]) => {
+        if (!refuse) return (target[name] as (...a: unknown[]) => unknown)(...args);
+        tokenCalls++;
+        return Promise.reject(new GitHubError('Bad credentials', 401, 'auth'));
+      },
+    });
+    const backupApi = new Proxy(createSampleApi(), {
+      get: (target, name: keyof GitHubApi) => (...args: unknown[]) => (backupCalls++, (target[name] as (...a: unknown[]) => unknown)(...args)),
+    });
+    buildApp({ apiFor: () => ownerApi, appApiFor: (userId) => (assert.equal(userId, 1), backupApi) });
+    const cookie = await signIn();
+    const [created] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [newCard([newWidget('profile-stats')])] }) })).json();
+    refuse = true;
+    const card = await request(`/c/${created.id}.svg`);
+    assert.equal(card.status, 200);
+    const svg = await card.text();
+    assertWellFormedSvg(svg);
+    assert.doesNotMatch(svg, /sign in again/);
+    assert.ok(tokenCalls > 0 && backupCalls > 0, 'the token was tried, then the app read the data');
+    const me = await (await request('/api/me', { cookie })).json();
+    assert.equal(me.tokenValid, false);
+    assert.equal(me.backupAccess, true);
+
+    // A refused token is not tried again: the next card reads with the app straight away.
+    const before = { tokenCalls, backupCalls };
+    const [streak] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [newCard([newWidget('streak')])] }) })).json();
+    assert.doesNotMatch(await (await request(`/c/${streak.id}.svg`)).text(), /sign in again/);
+    assert.equal(tokenCalls, before.tokenCalls);
+    assert.ok(backupCalls > before.backupCalls);
+  });
+
+  it('reads with the site\'s GitHub App when the stored token no longer decrypts', async () => {
+    let backupUsed = 0;
+    buildApp({ appApiFor: () => (backupUsed++, createSampleApi()) });
+    const cookie = await signIn();
+    const [created] = await (await request('/api/cards', { method: 'POST', cookie, body: JSON.stringify({ configs: [newCard([newWidget('profile-stats')])] }) })).json();
+    db.upsertUser({ id: 1, login: 'sample-dev', name: null, avatarUrl: '', token: createTokenCipher('another key that is 32 chars long').encrypt('gho_token') });
+    db.deleteCache('profile:1');
+    const card = await request(`/c/${created.id}.svg`);
+    assert.doesNotMatch(await card.text(), /sign in again/);
+    assert.ok(backupUsed > 0);
+    assert.equal((await (await request('/api/me', { cookie })).json()).tokenValid, false);
+  });
+
+  it('tells the pages whether the site has backup access', async () => {
+    assert.equal((await (await request('/api/legal')).json()).backupAccess, false);
+    const cookie = await signIn();
+    assert.equal((await (await request('/api/me', { cookie })).json()).backupAccess, false);
+    buildApp({ appApiFor: () => createSampleApi() });
+    assert.equal((await (await request('/api/legal')).json()).backupAccess, true);
+  });
+
   it('forgets the GitHub data cached for a deleted account', async () => {
     const cookie = await signIn();
     const card = newCard([newWidget('profile-header'), newWidget('streak')]);
@@ -306,7 +372,7 @@ describe('samples and pages', () => {
   it('serves the operator details and the legal pages without signing in', async () => {
     const res = await request('/api/legal');
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { name: 'Erika Mustermann', address: 'Musterstraße 1, 12345 Berlin', email: 'hello@stats.test', hosting: '' });
+    assert.deepEqual(await res.json(), { name: 'Erika Mustermann', address: 'Musterstraße 1, 12345 Berlin', email: 'hello@stats.test', hosting: '', backupAccess: false });
     // 503 means "the page belongs to the app, which is not built here", not 404.
     for (const page of ['/imprint', '/privacy', '/terms']) assert.equal((await request(page)).status, 503, page);
   });

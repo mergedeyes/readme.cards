@@ -39,6 +39,9 @@ export function AccountPage({ me }: { me: Me }) {
         <p class="muted small" style={{ margin: 0 }}>
           The app signs in through a GitHub OAuth App that asks for no permissions. Its token can read public data only: your public profile, public repositories and
           public contributions. The token is stored encrypted and is only used to draw your cards.
+          {me.backupAccess
+            ? ' If GitHub stops accepting the token, the site reads the same public data with its own GitHub App, so your cards keep updating without you signing in again.'
+            : ''}
         </p>
       </section>
 

@@ -20,6 +20,7 @@ Each guide walks through one task.
 - [Set up a repository](guides/repo-settings.md)
 - [Develop locally](guides/local-development.md)
 - [Deploy to bunny.net](guides/deploy-bunny.md)
+- [Keep cards updating with a GitHub App](guides/github-app.md)
 
 ## Reference
 

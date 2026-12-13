@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export interface Config {
@@ -15,6 +16,9 @@ export interface Config {
   secureCookies: boolean;
   // A bunny.net API key for clearing saved cards from the CDN. Empty: no clearing.
   bunnyApiKey: string;
+  // The site's own GitHub App, used when GitHub refuses an owner's token. The
+  // private key is in PEM form. null: no backup, cards then wait for a new sign-in.
+  githubApp: { id: string; privateKey: string } | null;
   // Who runs the site, for the imprint and privacy pages. Empty when not set.
   operator: { name: string; address: string; email: string; hosting: string };
 }
@@ -35,6 +39,24 @@ function integer(env: NodeJS.ProcessEnv, key: string, fallback: number, min: num
     throw new ConfigError(`${key} must be a whole number from ${min} to ${max}, got "${raw}".`);
   }
   return value;
+}
+
+// Hosting panels often keep a value on one line, so the key may also come with
+// its line breaks written as \n, or encoded as base64 as a whole.
+function githubApp(env: NodeJS.ProcessEnv): Config['githubApp'] {
+  const id = env.GITHUB_APP_ID?.trim() ?? '';
+  const raw = env.GITHUB_APP_PRIVATE_KEY?.trim() ?? '';
+  if (!id && !raw) return null;
+  if (!id || !raw) throw new ConfigError('Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY together, or neither. See docs/guides/github-app.md.');
+  const privateKey = raw.includes('-----BEGIN') ? raw.replace(/\\n/g, '\n') : Buffer.from(raw, 'base64').toString('utf8');
+  let type: string | undefined;
+  try {
+    type = createPrivateKey(privateKey).asymmetricKeyType;
+  } catch {
+    type = undefined;
+  }
+  if (type !== 'rsa') throw new ConfigError('GITHUB_APP_PRIVATE_KEY is not the private key of a GitHub App. Use the .pem file GitHub gave you, or its base64 encoding.');
+  return { id, privateKey };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -64,6 +86,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     locMaxRepoMb: integer(env, 'LOC_MAX_REPO_MB', 300, 1, 10000),
     secureCookies: parsed.protocol === 'https:',
     bunnyApiKey: env.BUNNY_API_KEY?.trim() ?? '',
+    githubApp: githubApp(env),
     operator: {
       name: env.OPERATOR_NAME?.trim() ?? '',
       address: env.OPERATOR_ADDRESS?.trim() ?? '',

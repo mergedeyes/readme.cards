@@ -62,8 +62,8 @@ The app never asks for any scopes, so you don't set any permissions here.
 All other settings have defaults. [Configuration](reference/configuration.md) lists every one.
 
 > Keep `SECRET_KEY` safe and don't change it later. With a new key, the stored tokens can't be
-> read any more: cards keep showing their last data, and everyone has to sign in again to
-> refresh them.
+> read any more, and everyone is asked to sign in again. Until they do, cards keep showing their
+> last data, or keep updating with [backup access](guides/github-app.md) set up.
 
 ## 4. Build and start
 

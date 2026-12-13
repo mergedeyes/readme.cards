@@ -58,6 +58,10 @@ names when you add the image, and you only fill in the values.
 9. **Optional: clear saved cards from the CDN.** Create a bunny.net API key with the permission
    `PullZone.Purge` and set it as `BUNNY_API_KEY` in the app's environment variables. A saved
    card then shows up on GitHub as soon as GitHub's image proxy fetches it again.
+10. **Optional: keep cards updating when GitHub refuses a token.** Create a GitHub App for the
+    site as in [Keep cards updating with a GitHub App](github-app.md), and set
+    `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (as base64) in the app's environment
+    variables.
 
 ## Settings used by the workflow
 
