@@ -1,6 +1,6 @@
 {
   "name": "readme-cards",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Build your own GitHub stats cards for your profile and every repo, and embed them as live SVG links.",
   "type": "module",
