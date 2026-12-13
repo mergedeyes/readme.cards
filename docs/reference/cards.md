@@ -115,7 +115,7 @@ How a card link answers:
 
 | Case | Answer |
 | --- | --- |
-| The card exists and all its data is there | `200` with the card. Browsers and image proxies may keep it for `CARD_CACHE_SECONDS` (30 minutes by default). |
+| The card exists and all its data is there | `200` with the card. Browsers and image proxies may keep it for `CARD_CACHE_SECONDS` (30 minutes by default). After that, they may only show their old copy while the server can't be reached, for up to a day. |
 | Some data is still loading | `200` with the card, the missing widgets showing *Still loading*. Kept for at most 60 seconds. |
 | The card was deleted or never existed | `404` with a small card saying *This card does not exist (any more).* |
 | The browser already has this exact card | `304 Not Modified`, so nothing is sent again. |

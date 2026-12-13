@@ -25,7 +25,7 @@ variable.
 | `DATABASE_PATH` | `./data/githubstats.db` | a file path | The SQLite database file. Its folder is created if needed. |
 | `CLIENT_DIR` | `dist/client` in the project folder | a folder path | Where the built editor is. Only needed if you move the build output. |
 | `CARD_CACHE_SECONDS` | `1800` | 0–86400 | How long browsers and GitHub's image proxy may keep a card image. Cards with a widget that is still loading use at most 60 seconds. |
-| `DATA_TTL_MINUTES` | `60` | 1–10080 | How long data fetched from GitHub counts as fresh. Older data is still shown while new data is fetched in the background. Commits per week and code frequency stay fresh three times as long; GitHub Actions at most 15 minutes; star history at least 12 hours. |
+| `DATA_TTL_MINUTES` | `60` | 1–10080 | How long data fetched from GitHub counts as fresh. Older data is fetched again before a card shows it; it is only shown when GitHub fails or takes more than a few seconds. Commits per week and code frequency stay fresh three times as long; GitHub Actions at most 15 minutes; star history at least 12 hours. |
 | `BUNNY_API_KEY` | (empty) | a bunny.net API key | Clears a card from the bunny.net CDN when it is saved or deleted, when repo settings change (all your cards) and when an account is deleted. A scoped key needs the permission `PullZone.Purge`. Without a key, the CDN's copy expires after `CARD_CACHE_SECONDS`. GitHub's image proxy keeps its own copy for that long either way. |
 | `LOC_MAX_REPO_MB` | `300` | 1–10000 | The largest repository, in megabytes, whose lines of code are counted. Larger repositories show a message instead. |
 

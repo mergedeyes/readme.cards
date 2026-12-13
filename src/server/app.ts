@@ -416,10 +416,13 @@ export function createApp(deps: AppDeps) {
     const data = await deps.loader.loadCard(o, row.config, LIVE_WAIT_MS);
     const svg = renderCard(row.config, data, { names: namesFor(o), themeOverride, credit: siteHost });
     // Cards with missing pieces are cached briefly, so the finished card
-    // replaces them soon.
+    // replaces them soon. An expired copy may only stand in while this server
+    // can't be reached, such as during a deploy. stale-while-revalidate would
+    // let GitHub's image proxy show a rarely seen card as it was when it was
+    // last seen, which can be days ago.
     const complete = [...data.values()].every((d) => d.ok);
     const maxAge = complete ? config.cardCacheSeconds : Math.min(60, config.cardCacheSeconds);
-    return svgResponse(c, svg, `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=86400`);
+    return svgResponse(c, svg, `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-if-error=86400`);
   });
 
   // --- The editor (built single-page app) -----------------------------------------
