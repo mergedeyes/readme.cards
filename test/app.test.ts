@@ -213,6 +213,7 @@ describe('cards', () => {
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
     assert.match(res.headers.get('cache-control')!, /public, max-age=1800/);
+    assert.doesNotMatch(res.headers.get('cache-control')!, /stale-while-revalidate/, 'proxies must not show old cards to the next viewer');
     assert.match(res.headers.get('content-security-policy')!, /default-src 'none'/);
     const svg = await res.text();
     assertWellFormedSvg(svg);

@@ -26,7 +26,7 @@ describe('token cipher', () => {
 });
 
 describe('cache', () => {
-  it('serves fresh values, then stale ones while refreshing in the background', async () => {
+  it('serves fresh values, and refreshes stale ones before answering', async () => {
     let now = 0;
     const cache = createCache(openDb(':memory:'), () => now);
     let calls = 0;
@@ -34,9 +34,19 @@ describe('cache', () => {
     assert.equal(await cache.get('k', { freshMs: 100 }, load), 1);
     assert.equal(await cache.get('k', { freshMs: 100 }, load), 1);
     now = 200;
-    assert.equal(await cache.get('k', { freshMs: 100 }, load), 1, 'stale value first');
+    assert.equal(await cache.get('k', { freshMs: 100 }, load), 2, 'refreshed value at once');
+    assert.equal(calls, 2);
+  });
+
+  it('answers with the stale value when a refresh is slow, and keeps refreshing', async () => {
+    let now = 0;
+    const cache = createCache(openDb(':memory:'), () => now, 10);
+    await cache.get('k', { freshMs: 100 }, async () => 'old');
+    now = 200;
+    const slow = () => new Promise<string>((resolve) => setTimeout(() => resolve('new'), 50));
+    assert.equal(await cache.get('k', { freshMs: 100 }, slow), 'old');
     await cache.idle();
-    assert.equal(await cache.get('k', { freshMs: 100 }, load), 2, 'refreshed value next');
+    assert.equal(await cache.get('k', { freshMs: 100 }, slow), 'new', 'the refresh finished in the background');
   });
 
   it('runs one load for concurrent requests', async () => {
@@ -49,7 +59,8 @@ describe('cache', () => {
     assert.equal(calls, 1);
   });
 
-  it('keeps the stale value when a refresh fails', async () => {
+  it('keeps the stale value when a refresh fails, and logs the failure', async (t) => {
+    const log = t.mock.method(console, 'error', () => {});
     let now = 0;
     const cache = createCache(openDb(':memory:'), () => now);
     await cache.get('k', { freshMs: 10 }, async () => 'old');
@@ -57,6 +68,8 @@ describe('cache', () => {
     assert.equal(await cache.get('k', { freshMs: 10 }, async () => Promise.reject(new Error('down'))), 'old');
     await cache.idle();
     assert.equal(await cache.get('k', { freshMs: 10 }, async () => Promise.reject(new Error('down'))), 'old');
+    assert.equal(log.mock.callCount(), 2, 'once per failed refresh');
+    assert.match(String(log.mock.calls[0]!.arguments[0]), /Refreshing k failed.*down/);
   });
 });
 

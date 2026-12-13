@@ -51,8 +51,8 @@ The server keeps what it fetched from GitHub in its database and reuses it for a
 busy README does not use up your GitHub rate limit.
 
 - Most data is refreshed after 60 minutes (`DATA_TTL_MINUTES`). When the data is older, the
-  card is still shown at once with the old numbers, and new numbers are fetched in the
-  background.
+  next request for the card fetches new numbers first. If GitHub fails or takes more than a few
+  seconds, that request shows the old numbers instead.
 - Line counts only change with a new commit on the default branch or new repository settings.
 - Browsers and GitHub's image proxy may keep a card image for up to 30 minutes
   (`CARD_CACHE_SECONDS`).

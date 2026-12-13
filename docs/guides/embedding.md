@@ -82,7 +82,9 @@ Where the page is too narrow, the second card moves below the first.
   card until it expires. Clear it in the bunny.net dashboard (**Purge cache**) before clearing
   GitHub's copy. With `BUNNY_API_KEY` set, saving does this for you.
 - New data from GitHub, such as a new star, appears once the cached data is older than
-  `DATA_TTL_MINUTES` (60 minutes by default) and the card is loaded again.
+  `DATA_TTL_MINUTES` (60 minutes by default) and the card is loaded again. The copy kept by
+  GitHub's image proxy, and the one kept by a CDN if the site runs behind one, can each add up
+  to `CARD_CACHE_SECONDS` to that.
 - A widget that says *Still loading* is waiting for GitHub to compute its numbers, or for the
   line count to finish. While a card has such a widget, it is only cached for 60 seconds, so the
   finished card replaces it soon.
