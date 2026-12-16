@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
@@ -386,6 +386,8 @@ describe('search engines and link previews', () => {
   // when its title or description no longer look the way the server expects.
   const clientDir = mkdtempSync(join(tmpdir(), 'readme-cards-client-'));
   copyFileSync(new URL('../src/client/index.html', import.meta.url), join(clientDir, 'index.html'));
+  const shell = readFileSync(join(clientDir, 'index.html'), 'utf8');
+  writeFileSync(join(clientDir, 'landing.html'), shell.replace('<div id="app"></div>', '<div id="app"><h1>Pre-rendered</h1></div>'));
   writeFileSync(join(clientDir, 'og.png'), 'not really a png');
   after(() => rmSync(clientDir, { recursive: true, force: true }));
   const page = async (path: string) => {
@@ -452,6 +454,15 @@ describe('search engines and link previews', () => {
   it('escapes the address it writes into the page', async () => {
     const html = await page('/cards/%22%3E%3Cimg%20src=x%3E');
     assert.doesNotMatch(html, /"><img src=x>/);
+  });
+
+  it('sends the pre-rendered landing page for the home page only', async () => {
+    const home = await page('/');
+    assert.match(home, /<div id="app"><h1>Pre-rendered<\/h1><\/div>/);
+    assert.match(home, /<link rel="canonical"/, 'with its head tags');
+    // Signed-out visitors see the landing page on app pages too, but those must
+    // not show it before the app knows who is signed in.
+    for (const path of ['/stats', '/cards']) assert.match(await page(path), /<div id="app"><\/div>/, path);
   });
 
   it('serves the link preview image', async () => {

@@ -131,6 +131,11 @@ what they need into the HTML of each page: the title, a description, and
 [Open Graph](https://ogp.me/) tags with the picture from `GET /og.png`. All addresses in them
 start with `BASE_URL`.
 
+The landing page itself is in the HTML too: `npm run build` renders it into
+`dist/client/landing.html`, and the server sends that file for `/`. Crawlers can read its text,
+and visitors see the page before the app has loaded. The other pages are still drawn in the
+browser, and so is `/` on the development server (port 5173).
+
 | Page | Search engines may list it | Why |
 | --- | --- | --- |
 | `/` and `/stats` | Yes, with a canonical link to the address without a query | The public pages. |

@@ -20,7 +20,9 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
   window.scrollTo(0, 0);
 }
 
-window.addEventListener('popstate', () => listeners.forEach((l) => l()));
+// The build renders the landing page in Node (see prerender.tsx), where there
+// is no window.
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => listeners.forEach((l) => l()));
 
 export function useLocation(): { path: string; query: URLSearchParams } {
   const [href, setHref] = useState(() => location.pathname + location.search);

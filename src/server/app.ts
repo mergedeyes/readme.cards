@@ -458,6 +458,8 @@ export function createApp(deps: AppDeps) {
   // --- The editor (built single-page app) -----------------------------------------
 
   const indexPath = join(config.clientDir, 'index.html');
+  // The landing page drawn at build time (see scripts/prerender.ts).
+  const landingPath = join(config.clientDir, 'landing.html');
   app.use(
     '/assets/*',
     serveStatic({
@@ -489,7 +491,8 @@ export function createApp(deps: AppDeps) {
     }
     c.header('Content-Security-Policy', HTML_CSP);
     c.header('Cache-Control', 'no-cache');
-    return c.html(withHead(readFileSync(indexPath, 'utf8'), pageHead(c.req.path, config.baseUrl)));
+    const file = c.req.path === '/' && existsSync(landingPath) ? landingPath : indexPath;
+    return c.html(withHead(readFileSync(file, 'utf8'), pageHead(c.req.path, config.baseUrl)));
   });
 
   return app;
