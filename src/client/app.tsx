@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Me } from '../shared/api.ts';
 import { api } from './api.ts';
-import { Logo, PageLoading, Toaster } from './components/ui.tsx';
+import { Layout } from './components/layout.tsx';
+import { PageLoading } from './components/ui.tsx';
 import { AccountPage } from './pages/account.tsx';
 import { CardsPage } from './pages/cards.tsx';
 import { EditorPage } from './pages/editor.tsx';
@@ -11,55 +12,6 @@ import { NewCardsPage } from './pages/new-cards.tsx';
 import { ReposPage } from './pages/repos.tsx';
 import { StatsPage } from './pages/stats.tsx';
 import { Link, useLocation } from './router.tsx';
-
-function TopBar({ me, path }: { me: Me | null; path: string }) {
-  const active = (prefix: string) => (path === prefix || path.startsWith(`${prefix}/`) ? 'active' : '');
-  return (
-    <header class="topbar">
-      <Link href="/" class="brand">
-        <Logo />
-        README.cards
-      </Link>
-      {me ? (
-        <nav class="nav">
-          <Link href="/cards" class={active('/cards')}>
-            Cards
-          </Link>
-          <Link href="/repos" class={active('/repos')}>
-            Repositories
-          </Link>
-        </nav>
-      ) : null}
-      <span class="spacer" />
-      {me ? (
-        <Link href="/account" class="user-chip" title="Account">
-          {me.avatarUrl ? <img src={me.avatarUrl} alt="" /> : null}
-          <span>{me.login}</span>
-        </Link>
-      ) : (
-        <a href="/auth/login" class="btn small">
-          Sign in with GitHub
-        </a>
-      )}
-    </header>
-  );
-}
-
-// On every page but the editor, so the imprint and privacy policy are always
-// one click away.
-function SiteFooter() {
-  return (
-    <footer class="footer">
-      <span>README.cards: stats cards from your public GitHub data. Not affiliated with GitHub, Inc.</span>
-      <nav class="footer-links">
-        <Link href="/stats">Stats</Link>
-        <Link href="/imprint">Imprint</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/terms">Terms</Link>
-      </nav>
-    </footer>
-  );
-}
 
 export function App() {
   const { path, query } = useLocation();
@@ -72,7 +24,11 @@ export function App() {
   }, []);
 
   if (fatal) return <div class="page"><div class="banner error">{fatal}</div></div>;
-  if (me === undefined) return <PageLoading />;
+  // The landing page arrives already drawn (see prerender.tsx). It stays as a
+  // signed-out visitor sees it until the account is known, instead of giving
+  // way to a loading spinner; the other pages wait.
+  if (me === undefined && path !== '/') return <PageLoading />;
+  const account = me ?? null;
 
   let page;
   const editor = path.match(/^\/cards\/([A-Za-z0-9_-]{6,32})$/);
@@ -81,20 +37,17 @@ export function App() {
   else if (path === '/privacy') page = <PrivacyPage />;
   else if (path === '/terms') page = <TermsPage />;
   else if (path === '/stats') page = <StatsPage />;
-  else if (!me || path === '/') page = <Landing me={me} error={query.get('error')} />;
-  else if (path === '/cards') page = <CardsPage me={me} highlight={query.get('new')?.split(',') ?? []} />;
+  else if (!account || path === '/') page = <Landing me={account} error={query.get('error')} />;
+  else if (path === '/cards') page = <CardsPage me={account} highlight={query.get('new')?.split(',') ?? []} />;
   else if (path === '/cards/new') page = <NewCardsPage preselectedRepo={query.get('repo')} />;
-  else if (editor) page = <EditorPage id={editor[1]!} me={me} key={editor[1]} />;
+  else if (editor) page = <EditorPage id={editor[1]!} me={account} key={editor[1]} />;
   else if (path === '/repos') page = <ReposPage />;
-  else if (path === '/account') page = <AccountPage me={me} />;
+  else if (path === '/account') page = <AccountPage me={account} />;
   else page = <div class="page"><div class="empty"><h2>Page not found</h2><Link href="/cards">Go to your cards</Link></div></div>;
 
   return (
-    <>
-      <TopBar me={me} path={path} />
+    <Layout me={account} path={path} footer={!(editor && account)}>
       {page}
-      {editor && me ? null : <SiteFooter />}
-      <Toaster />
-    </>
+    </Layout>
   );
 }

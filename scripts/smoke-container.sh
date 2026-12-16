@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Starts the Docker image the way Magic Containers would and checks that it
 # really works: it refuses to start without its required settings, then
-# serves the health check, the editor, sample cards and the GitHub sign-in
-# redirect, runs as an unprivileged user and keeps its database in /data.
+# serves the health check, the editor with its pre-rendered start page, sample
+# cards and the GitHub sign-in redirect, runs as an unprivileged user and
+# keeps its database in /data.
 #
 #   scripts/smoke-container.sh <image>
 set -euo pipefail
@@ -29,6 +30,7 @@ for _ in $(seq 1 60); do curl -sf "$base/healthz" >/dev/null && break; sleep 1; 
 
 echo "-- serves the editor, a sample card and the sign-in redirect"
 curl -sf "$base/" | grep -q '<div id="app">' || fail "start page is missing the editor"
+curl -sf "$base/" | grep -q '<h1>' || fail "start page is not pre-rendered"
 curl -sf -o /dev/null -w '%{content_type}' "$base/api/samples/repo-loc.svg" | grep -q image/svg+xml || fail "sample card is not an SVG"
 location=$(curl -s -o /dev/null -w '%{redirect_url}' "$base/auth/login")
 [[ $location == https://github.com/login/oauth/authorize?client_id=smoke* ]] || fail "sign-in redirect went to $location"

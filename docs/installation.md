@@ -72,7 +72,8 @@ npm run build
 npm start
 ```
 
-`npm run build` builds the editor into `dist/client`. `npm start` reads `.env` and starts the
+`npm run build` builds the editor into `dist/client`, with the landing page already rendered as
+HTML. `npm start` reads `.env` and starts the
 server on `127.0.0.1:3000`. Open your `BASE_URL` and click **Sign in with GitHub**.
 
 <picture>

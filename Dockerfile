@@ -13,6 +13,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 # Only what the build needs, so a local .env can never end up in a layer.
 COPY tsconfig.json vite.config.ts ./
+COPY scripts/prerender.ts ./scripts/
 COPY src ./src
 RUN npm run build
 
