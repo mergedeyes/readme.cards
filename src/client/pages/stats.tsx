@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { SiteStats } from '../../shared/api.ts';
+import { pageMeta } from '../../shared/pages.ts';
 import { findTheme } from '../../shared/themes.ts';
 import { widgetSpec, type WidgetType } from '../../shared/widgets.ts';
 import { api } from '../api.ts';
@@ -124,10 +125,10 @@ function Section(props: { num: string; title: string; children: ComponentChildre
 export function StatsPage() {
   const [stats, setStats] = useState<SiteStats | null | 'error'>(null);
   useEffect(() => {
-    document.title = 'Stats · README.cards';
+    document.title = pageMeta('/stats').title;
     api.stats().then(setStats, () => setStats('error'));
     return () => {
-      document.title = 'README.cards';
+      document.title = pageMeta('/').title;
     };
   }, []);
 

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, beforeEach, describe, it } from 'node:test';
 import { newCard, newWidget } from '../src/shared/card.ts';
 import { createApp, type AppDeps } from '../src/server/app.ts';
 import { createCache } from '../src/server/cache.ts';
@@ -375,5 +378,87 @@ describe('samples and pages', () => {
     assert.deepEqual(await res.json(), { name: 'Erika Mustermann', address: 'Musterstraße 1, 12345 Berlin', email: 'hello@stats.test', hosting: '', backupAccess: false });
     // 503 means "the page belongs to the app, which is not built here", not 404.
     for (const page of ['/imprint', '/privacy', '/terms']) assert.equal((await request(page)).status, 503, page);
+  });
+});
+
+describe('search engines and link previews', () => {
+  // A stand-in for the built app: the real index.html, so these tests notice
+  // when its title or description no longer look the way the server expects.
+  const clientDir = mkdtempSync(join(tmpdir(), 'readme-cards-client-'));
+  copyFileSync(new URL('../src/client/index.html', import.meta.url), join(clientDir, 'index.html'));
+  writeFileSync(join(clientDir, 'og.png'), 'not really a png');
+  after(() => rmSync(clientDir, { recursive: true, force: true }));
+  const page = async (path: string) => {
+    buildApp({ config: { ...config, clientDir } });
+    const res = await request(path);
+    assert.equal(res.status, 200, path);
+    return res.text();
+  };
+  const count = (html: string, pattern: RegExp) => html.match(new RegExp(pattern, 'g'))?.length ?? 0;
+
+  it('lets crawlers in, except into the API and sign-in, and names the sitemap', async () => {
+    const res = await request('/robots.txt');
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') ?? '', /text\/plain/);
+    const robots = await res.text();
+    for (const line of ['User-agent: *', 'Disallow: /api/', 'Allow: /api/samples/', 'Disallow: /auth/', `Sitemap: ${BASE}/sitemap.xml`]) {
+      assert.ok(robots.split('\n').includes(line), line);
+    }
+    // App pages must stay crawlable, or their noindex is never seen.
+    assert.doesNotMatch(robots, /Disallow: \/(cards|repos|account|imprint)/);
+  });
+
+  it('lists only the pages search engines may show in the sitemap', async () => {
+    const res = await request('/sitemap.xml');
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') ?? '', /application\/xml/);
+    const locs = [...(await res.text()).matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+    assert.deepEqual(locs, [`${BASE}/`, `${BASE}/stats`]);
+  });
+
+  it('gives the landing page its title, canonical link, link preview and structured data', async () => {
+    const html = await page('/?error=signin');
+    assert.equal(count(html, /<title>/), 1);
+    assert.equal(count(html, /<meta name="description"/), 1);
+    assert.match(html, /<title>README\.cards: GitHub stats cards for your profile and repos<\/title>/);
+    // The query is left out, so every variant of the address counts as one page.
+    assert.match(html, new RegExp(`<link rel="canonical" href="${BASE}/" />`));
+    assert.doesNotMatch(html, /name="robots"/);
+    assert.match(html, new RegExp(`<meta property="og:image" content="${BASE}/og.png" />`));
+    assert.match(html, /<meta name="twitter:card" content="summary_large_image" \/>/);
+    assert.match(html, /<script type="module" src="\/main.tsx"><\/script>/, 'the app is still loaded');
+    const json = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];
+    assert.ok(json, 'structured data');
+    const website = JSON.parse(json)['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebSite');
+    assert.deepEqual(website, { '@type': 'WebSite', '@id': `${BASE}/#website`, name: 'README.cards', alternateName: 'stats.test', url: `${BASE}/` });
+  });
+
+  it('gives the stats page its own title and canonical link', async () => {
+    const html = await page('/stats');
+    assert.match(html, /<title>Stats · README\.cards<\/title>/);
+    assert.match(html, new RegExp(`<link rel="canonical" href="${BASE}/stats" />`));
+    assert.doesNotMatch(html, /application\/ld\+json/, 'structured data only on the home page');
+  });
+
+  it('keeps app pages and legal pages out of search results', async () => {
+    for (const path of ['/cards', '/cards/new', '/cards/Ab3dE5fG7hJ', '/repos', '/account', '/imprint', '/privacy', '/terms']) {
+      const html = await page(path);
+      assert.match(html, /<meta name="robots" content="noindex" \/>/, path);
+      assert.doesNotMatch(html, /rel="canonical"/, path);
+    }
+    assert.match(await page('/imprint'), /<title>Imprint · README\.cards<\/title>/);
+  });
+
+  it('escapes the address it writes into the page', async () => {
+    const html = await page('/cards/%22%3E%3Cimg%20src=x%3E');
+    assert.doesNotMatch(html, /"><img src=x>/);
+  });
+
+  it('serves the link preview image', async () => {
+    buildApp({ config: { ...config, clientDir } });
+    const res = await request('/og.png');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=86400');
   });
 });

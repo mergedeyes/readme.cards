@@ -32,6 +32,9 @@ do, a script can do too.
 | `GET /api/legal` | no | Who runs the site, for the legal pages. |
 | `GET /api/stats` | no | Site-wide totals for the stats page. |
 | `GET /stats.svg` | no | The site's totals as a card. |
+| `GET /robots.txt` | no | Rules for search engines. See [Search engines and link previews](#search-engines-and-link-previews). |
+| `GET /sitemap.xml` | no | The pages search engines may list. |
+| `GET /og.png` | no | The picture shown when someone shares a link to the site. |
 | `DELETE /api/me` | yes | Deletes the account. |
 | `GET /api/repos` | yes | Your repositories with their settings. |
 | `PUT /api/repos/<owner>/<name>/settings` | yes | Saves the settings of one repository. |
@@ -119,6 +122,31 @@ minutes. Days are UTC dates.
 The totals as a card: accounts, cards, widgets, accounts active in the last 30 days, and new cards
 per day over the last 30 days. `?theme=` works as for [card links](cards.md#card-links). Cached
 for 30 minutes.
+
+### Search engines and link previews
+
+The app draws its pages with JavaScript. Google runs it, but many other crawlers and every link
+preview (the box Discord, Slack, Mastodon or X show for a shared link) don't. So the server writes
+what they need into the HTML of each page: the title, a description, and
+[Open Graph](https://ogp.me/) tags with the picture from `GET /og.png`. All addresses in them
+start with `BASE_URL`.
+
+| Page | Search engines may list it | Why |
+| --- | --- | --- |
+| `/` and `/stats` | Yes, with a canonical link to the address without a query | The public pages. |
+| `/imprint`, `/privacy`, `/terms` | No (`noindex`) | They bring no visitors from search, and the imprint holds the operator's name and address. |
+| `/cards`, `/repos`, `/account` and every page under `/cards/` | No (`noindex`) | They belong to the signed-in app. Signed-out visitors, and so every crawler, only see the landing page there. |
+
+The home page also carries [structured data](https://schema.org/WebSite) with the site's name
+and what it is. Google uses the name for the site name it shows in results.
+
+`GET /robots.txt` keeps crawlers out of `/api/` (except the sample previews the landing page
+shows) and `/auth/`, and names the sitemap. `GET /sitemap.xml` lists `/` and `/stats`. Both are
+cached for an hour.
+
+`GET /og.png` is the file `src/client/public/og.png`, a 1200 × 630 screenshot of the top of the
+landing page. To show your own picture, replace that file before you build. It is cached for a
+day.
 
 ### `GET /api/me`
 
