@@ -20,6 +20,7 @@ import { isWidgetType, widgetSpec } from '../shared/widgets.ts';
 import type { Config } from './config.ts';
 import { noPurge, type CdnPurger } from './cdn.ts';
 import { renderSiteCard } from './render/site.ts';
+import { pageHead, robotsTxt, sitemapXml, withHead } from './seo.ts';
 import { createSiteStats } from './stats.ts';
 import { cardId, randomToken, safeEqual, sha256, type TokenCipher } from './crypto.ts';
 import type { DataLoader, Owner } from './data.ts';
@@ -195,6 +196,19 @@ export function createApp(deps: AppDeps) {
   }
 
   app.get('/healthz', (c) => c.text('ok'));
+
+  // --- For search engines ----------------------------------------------------
+
+  app.get('/robots.txt', (c) => {
+    c.header('Cache-Control', 'public, max-age=3600');
+    return c.text(robotsTxt(config.baseUrl));
+  });
+
+  app.get('/sitemap.xml', (c) => {
+    c.header('Content-Type', 'application/xml; charset=utf-8');
+    c.header('Cache-Control', 'public, max-age=3600');
+    return c.body(sitemapXml(config.baseUrl));
+  });
 
   // --- Sign-in ---------------------------------------------------------------
 
@@ -455,6 +469,18 @@ export function createApp(deps: AppDeps) {
     }),
   );
   app.get('/favicon.svg', serveStatic({ root: config.clientDir }));
+  // The picture link previews show. Its name has no hash, so it is kept for a
+  // day only; sites that show previews keep their own copy anyway. The header
+  // is set once the file is sent: a header set in onFound only gets through
+  // with the Node server's own Response, which tests don't use.
+  app.get(
+    '/og.png',
+    async (c, next) => {
+      await next();
+      if (c.res.ok) c.header('Cache-Control', 'public, max-age=86400');
+    },
+    serveStatic({ root: config.clientDir }),
+  );
 
   app.get('*', (c) => {
     if (!APP_ROUTES.test(c.req.path)) return c.text('Not found', 404);
@@ -463,7 +489,7 @@ export function createApp(deps: AppDeps) {
     }
     c.header('Content-Security-Policy', HTML_CSP);
     c.header('Cache-Control', 'no-cache');
-    return c.html(readFileSync(indexPath, 'utf8'));
+    return c.html(withHead(readFileSync(indexPath, 'utf8'), pageHead(c.req.path, config.baseUrl)));
   });
 
   return app;

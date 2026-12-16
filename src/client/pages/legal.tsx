@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { LegalInfo } from '../../shared/api.ts';
+import { pageMeta, SITE_NAME } from '../../shared/pages.ts';
 import { api } from '../api.ts';
 import { PageLoading } from '../components/ui.tsx';
 import { Link } from '../router.tsx';
@@ -54,9 +55,9 @@ function Operator({ info }: { info: LegalInfo }) {
 function LegalPage(props: { title: string; children: (info: LegalInfo) => ComponentChildren }) {
   const info = useLegal();
   useEffect(() => {
-    document.title = `${props.title} · README.cards`;
+    document.title = `${props.title} · ${SITE_NAME}`;
     return () => {
-      document.title = 'README.cards';
+      document.title = pageMeta('/').title;
     };
   }, [props.title]);
   if (info === null) return <PageLoading />;

@@ -11,7 +11,7 @@ variable.
 
 | Variable | Description | Example |
 | --- | --- | --- |
-| `BASE_URL` | The public address of the site, with `http://` or `https://` and without a trailing slash. GitHub sends people back to `BASE_URL/auth/callback` after sign-in, card links start with it, and requests that change data must come from it. With `https://`, cookies are only sent over HTTPS. | `https://stats.example.com` |
+| `BASE_URL` | The public address of the site, with `http://` or `https://` and without a trailing slash. GitHub sends people back to `BASE_URL/auth/callback` after sign-in, card links and the addresses in the sitemap, canonical links and link previews start with it, and requests that change data must come from it. With `https://`, cookies are only sent over HTTPS. | `https://stats.example.com` |
 | `GITHUB_CLIENT_ID` | The Client ID of your GitHub OAuth App. | |
 | `GITHUB_CLIENT_SECRET` | A client secret of your GitHub OAuth App. | |
 | `SECRET_KEY` | At least 32 characters. Encrypts the stored GitHub tokens. If you change it, the stored tokens can't be read any more, and everyone is asked to sign in again. Until they do, cards keep showing their last data, or keep updating if [backup access](#backup-access) is set up. | Output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
